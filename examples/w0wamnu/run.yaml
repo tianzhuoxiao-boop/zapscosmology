@@ -1,0 +1,10 @@
+# w0wa + Sigma mnu, DESI DR2 BAO (+ Lya FS) + DES-Dovekie + CMB (Planck low-l, CamSpec-lite, ACT-lite, SPT-lite, lensing), CAMB 1.6.7.
+# Validated: matches the DESI cobaya chain in ~21 min / ~21k CAMB calls on 4 CPU nodes.  Everything not set here = gflcamb/defaults.yaml.
+yaml: base_mnu_w_wa_baocmb_camb167.yaml       # cobaya yaml of the posterior (paths relative to this file)
+out_dir: runs
+init:
+  x0: start_lcdm_bestfit.npz                  # start: the LCDM best fit with mnu 0.06, w -1, wa 0 (optional)
+explore:
+  stop: equiv
+production:
+  ess_target: 1000

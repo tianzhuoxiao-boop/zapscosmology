@@ -1,0 +1,26 @@
+# Proven settings (full_fix1 run + golden test), merged UNDER every config: a config only states what differs.
+# "auto" values are resolved by pipeline.py from the target / launch prefix (see resolve_auto there).
+seed: 1
+env: {JAX_PLATFORMS: cpu}
+launch: {init: "", explore: "", handoff: "", production: ""}
+
+init: {method: newton, args: [2, pooled, 0, 1.5]}
+
+explore:
+  method: sparse_laps
+  # 2026-11-05: exploration surrogate = quadratic + MLP residual always (was quad-only net_off 1 + preq class choice);
+  # quad-only misfit 1.1 nats in the HSC bulk capped eps via the energy trust (memory hsc-y3-cosmosis-setup).
+  flags: {method: sparse, nchains: auto, k: 1, loss: joint, adapt: laps, hybrid_force: 0, stop_rule: plateau,
+          class_select: none, stop_check: 100, d2_thr: 0.15, save_hist: 1, eps_trust: 4, explore_band: med,
+          eps_up: 1.2, row_select: uniform, quad_fd: 100, quad_solver: cg, net_off: 0, reflect: 1, truth_diag: 0,
+          ckpt_every: 600, resume: 1, floor_warm: 1}
+
+handoff: {method: band, band: med}
+
+production:
+  method: endpoint_mh
+  flags: {target: auto, pool: auto, chains: auto, unbounded: 0, T1: 0, blocks1: 0, tx-extend: 4, steps-per-sample: 10,
+          steps-jitter: 1, eps-esjd: 0.3, ess-target: 1000, ess-rule: lb, refit-every: 10, mlp-depth: 2,
+          mlp-quad: full, quad-fd: 1, net-off: auto, reflect: 1, rls-budget: 0, ray-train: 0, phase2-init: laplace,
+          temper-adaptive: 0, temper-ntx: 20, t0-pilot: 0, t0-skip-rung1: 1, t0-burn-max: 0, handoff-cold: 1,
+          keep-from: 0, save-every: 10, jax-clear-caches: 10}

@@ -1,0 +1,70 @@
+# gflcamb defaults = the settings validated on real CAMB (examples/w0wamnu_from_lcdm, 2026-11-12/13).
+# A run config states only what differs; nested keys merge; `--set a.b=v` overrides one value on the command line.
+
+# ---- the problem -------------------------------------------------------------------------------------------------------
+yaml: null                 # cobaya yaml of the posterior (theory + likelihoods + params); REQUIRED
+out_dir: runs              # all stage outputs go to <out_dir>/<tag>_*
+seed: 1
+python: ${GFL_PYTHON}       # python of the cobaya env; unset -> `python` on PATH
+env:                       # exported to every stage
+  PYTHONPATH: ${CAMB_PATH}  # CAMB 1.6.7 (CosmoRec build) source dir; gflcamb is prepended
+  JAX_PLATFORMS: cpu
+  COBAYA_PACKAGES_PATH: ${COBAYA_PACKAGES_PATH}
+  GFLCAMB_JAXLIKES: ${GFLCAMB_JAXLIKES}    # clone of the jaxlikes repo (JAX nuisance gradients, worker.py)
+  JAXLIKES_DATA: ${GFLCAMB_JAXLIKES}/data
+
+# ---- the machine (NERSC Perlmutter CPU) --------------------------------------------------------------------------------
+# One CAMB+likelihood evaluation saturates at 4-8 threads, so wall time = (MPI rounds) x (one evaluation, ~8 s): use many ranks.
+launch:
+  ranks_per_node: 64       # -c 4, OMP 4: 255 workers + 1 master on 4 nodes (LESSONS 10)
+  cpus_per_rank: 4
+  nodes: auto              # auto = $SLURM_NNODES (run the pipeline inside one allocation: CAMB start-up is paid once per stage)
+  wall_min: auto           # auto = the allocation's remaining time; stages checkpoint / stop gracefully before it
+
+stages: [init, explore, handoff, production]
+fast_partials: jax          # nuisance partials: jax (CMB-SPA likelihood set only: CamSpec+ACT+SPT-candl+lowl sroll2) | fd (any yaml; central FD at cached CAMB)
+
+# ---- 1. init: trust-region FD Newton + box-aware EL2O (gflcamb.init; native) ------------------------------------------
+init:
+  x0: null                 # start point(s): an .npz with x_opt + pnames (e.g. examples/.../start_w0wamnu_from_lcdm_min.npz), a list, or null
+  runs: auto               # parallel Newton runs: min(4, max(2, pool // Hessian batch))
+  dec_tol: 0.5             # stop at PD-repaired Newton decrement < 0.5 nat = the CAMB FD noise floor (LESSONS 6)
+  max_it: 60
+  halt_trailing: true      # 2026-11-19: stop the other runs once the run holding the best log p has terminated
+  step_candidates: [0.25, 0.5, 1.0]   # FD steps tried with full Hessians; the smallest stable one is used (LESSONS 2)
+  step_tol: 0.25           # whitened spectral-norm agreement between a step's Hessian and the next larger one's
+  el2o: true               # box-aware EL2O after the Laplace step (LESSONS 14)
+  final_hessian: true      # 2026-11-18: Laplace Hessian in a fixed reference-scale frame, noise-resolved steps, centre-free (gflcamb.hessian)
+  ref_cov: null            # optional reference covariance (cobaya .covmat or .npz cov+pnames): its marginal sds set the fixed frame
+  curv_check: false        # 2026-11-16 patch for the narrow Laplace; superseded by final_hessian (kept for old configs)
+  curv_tol: 2.0
+  n_starts_out: 64         # draws handed to exploration (the explorer fills the remaining chains from the init Gaussian)
+
+# ---- 2. exploration: sparse-FD LAPS (engine adapter -> research sparsefd_mclmc.py, validated settings) -----------------
+explore:
+  engine: research          # gflcamb.engines.ResearchExplore
+  chains: auto              # auto = one FD wave = (ranks - 1) / 2  (127 on 4 nodes)
+  surrogate: quad+mlp       # ALWAYS keep the MLP residual: never quadratic-only (LESSONS 25)
+  stop: equiv               # equiv = equivalence stop (LESSONS 20; replay-validated, CAMB-untested); plateau = the LiFT rule
+  equiv_dmu: 0.2            # equiv margins (from the cut-30 production that matched the chain)
+  equiv_dlw: 0.1
+  rolling: false            # the uncapped rolling stop with width guard, as an extra stop (LESSONS 19)
+  max_steps: 6000
+  allow_unconverged: true   # 2026-11-15: hitting max_steps hands the rows to production with a FLAG instead of failing the stage
+                            #   (pact_AL job 61370719 lost 41 stationary measurements this way; production MH uses exact endpoints)
+
+# ---- 3. hand-off: band (engine adapter -> research make_rows_inputs.py) ------------------------------------------------
+handoff:
+  band: med
+
+# ---- 4. production: endpoint MH (engine adapter -> research run_real.py, validated LiFT settings) -----------------------
+production:
+  ess_target: 1000          # the main wall-time knob: ~(ESS / 65 + 10) transitions x one wave (LESSONS 22)
+  coverage_test: 1          # diagnostic only (MH with exact endpoints is what guarantees correctness, LESSONS 21); 0 saves ~12% of calls
+  train: 64
+  transitions: 300
+  mlp_width: 128
+  fit_steps: 20000          # initial refit steps (118 s, independent of the row count; candidate to reduce, untested)
+
+# ---- research engines --------------------------------------------------------------------------------------------------
+engine_dir: null           # null = this repo's root; where sparsefd_mclmc.py / make_rows_inputs.py / run_real.py / pipeline.py live
