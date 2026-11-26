@@ -12,7 +12,7 @@ cobaya yaml -> [init] Newton + EL2O -> [explore] sparse-FD LAPS -> [handoff] ban
 directory (`pipeline.py`, `sparsefd_mclmc.py`, `make_rows_inputs.py`, `run_real.py`). Every setting and its validated value
 is in `gflcamb/defaults.yaml` (gflcamb) and `configs/defaults.yaml` (stage scripts); a run yaml states only what differs.
 
-## Requirements
+## Requirements (full install: SETUP.md)
 
 - Python env with cobaya (+ the likelihoods in your yaml), numpy, scipy, jax (CPU is enough), blackjax, optax, pocomc, mpi4py.
 - CAMB 1.6.7 built with CosmoRec (the validated build); the example yaml uses `path: global`, so put it on `PYTHONPATH`.

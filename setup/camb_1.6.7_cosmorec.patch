@@ -1,0 +1,37 @@
+diff --git a/fortran/cosmorec.f90 b/fortran/cosmorec.f90
+index fb0bf3a..ad4fe55 100644
+--- a/fortran/cosmorec.f90
++++ b/fortran/cosmorec.f90
+@@ -119,7 +119,7 @@
+     class(TCAMBdata), target :: State
+     logical, intent(in), optional :: WantTSpin
+     integer :: i, label
+-    real(dl), dimension(5) :: runpars
++    real(dl), dimension(21) :: runpars
+     procedure(obj_function) :: dtauda
+     real(dl) OmegaB, OmegaC, OmegaK, h2
+     real(dl), allocatable :: Hz(:), zrec(:), tmrec(:), xrec(:), tmp(:)
+@@ -149,10 +149,21 @@
+ 
+         allocate(Hz(Nz), zrec(Nz), xrec(Nz), tmrec(Nz), tmp(Nz))
+ 
+-        ! Set runtime parameters
+-        runpars = 0._dl
++        ! Set runtime parameters using the CosmoRec.vX batch layout (ported from CAMB 2.0.0 so this
++        ! CAMB 1.6.7 build can link https://github.com/cmbant/CosmoRec); CAMB-specific overrides at -1 = defaults
++        runpars = -1._dl
+         runpars(1) = this%fdm ! Set dark matter annihilation efficiency
+         runpars(2) = this%accuracy
++        runpars(3) = 0._dl ! Do not write CosmoRec outputs
++        runpars(4) = 0._dl ! Use default A2s1s
++        runpars(5) = 0._dl ! B0: no magnetic-field heating
++        runpars(6) = -1._dl ! nB placeholder
++        runpars(7) = 2._dl ! PMF mode placeholder; irrelevant for B0=0
++        runpars(8) = 1._dl ! fine-structure constant scaling
++        runpars(9) = 1._dl ! electron-mass scaling
++        runpars(10) = 0._dl ! redshift-dependent scaling
++        runpars(11) = 6._dl ! native vX rescaling mode placeholder
++        runpars(12:15) = 0._dl ! Farhang et al. PCA terms
+ 
+         ! Set redshifts to calculate at.
+         do i=1,Nz

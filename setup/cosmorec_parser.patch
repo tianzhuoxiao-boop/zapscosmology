@@ -1,0 +1,222 @@
+diff --git a/Modules/setup_functions.cpp b/Modules/setup_functions.cpp
+index e69112c..4f74c86 100644
+--- a/Modules/setup_functions.cpp
++++ b/Modules/setup_functions.cpp
+@@ -72,28 +72,28 @@ void read_cosmology_params_from_file(file_content &pfc, Cosmos::parameters &C, b
+     //==============================================================================================
+     // cosmological parameters
+     //==============================================================================================
+-    parser_read(pfc, "Yp", dval, found, show_params);
++    parser_read_double(pfc, "Yp", dval, found, show_params);
+     if(found) C.Yp=dval;
+     
+-    parser_read(pfc, "T0", dval, found, show_params);
++    parser_read_double(pfc, "T0", dval, found, show_params);
+     if(found) C.T0=dval;
+     
+-    parser_read(pfc, "Omega_m", dval, found, show_params);
++    parser_read_double(pfc, "Omega_m", dval, found, show_params);
+     if(found) C.Omega_m=dval;
+     
+-    parser_read(pfc, "Omega_b", dval, found, show_params);
++    parser_read_double(pfc, "Omega_b", dval, found, show_params);
+     if(found) C.Omega_b=dval;
+     
+-    parser_read(pfc, "Omega_k", dval, found, show_params);
++    parser_read_double(pfc, "Omega_k", dval, found, show_params);
+     if(found) C.Omega_k=dval;
+     
+-    parser_read(pfc, "Omega_L", dval, found, show_params);
++    parser_read_double(pfc, "Omega_L", dval, found, show_params);
+     if(found) C.Omega_L=dval;
+     
+-    parser_read(pfc, "h100", dval, found, show_params);
++    parser_read_double(pfc, "h100", dval, found, show_params);
+     if(found) C.h100=dval;
+     
+-    parser_read(pfc, "N_eff", dval, found, show_params);
++    parser_read_double(pfc, "N_eff", dval, found, show_params);
+     if(found) C.Nnu=dval;
+     
+     return;
+@@ -107,37 +107,37 @@ void read_CosmoRec_params_from_file(file_content &pfc, CosmoRec_parameters &CR,
+     //----------------------------------------------------------------------------------------------
+     // settings for HI part
+     //----------------------------------------------------------------------------------------------
+-    parser_read(pfc, "number of hydrogen shells", ival, found, show_params);
++    parser_read_int(pfc, "number of hydrogen shells", ival, found, show_params);
+     if(found) CR.nShells=ival;
+ 
+-    parser_read(pfc, "nS for effective HI rates", ival, found, show_params);
++    parser_read_int(pfc, "nS for effective HI rates", ival, found, show_params);
+     if(found) CR.nS_effective=ival;
+ 
+-    parser_read(pfc, "run HI PDE part", ival, found, show_params);
++    parser_read_int(pfc, "run HI PDE part", ival, found, show_params);
+     if(found) CR.Diffusion_flag=ival;
+ 
+-    parser_read(pfc, "correction to 2s-1s channel", ival, found, show_params);
++    parser_read_int(pfc, "correction to 2s-1s channel", ival, found, show_params);
+     if(found) CR.induced_flag=ival;
+ 
+-    parser_read(pfc, "nS two-photon decays", ival, found, show_params);
++    parser_read_int(pfc, "nS two-photon decays", ival, found, show_params);
+     if(found) CR.nS_2gamma=ival;
+ 
+-    parser_read(pfc, "nS Raman-scattering", ival, found, show_params);
++    parser_read_int(pfc, "nS Raman-scattering", ival, found, show_params);
+     if(found) CR.nS_Raman=ival;
+ 
+     //----------------------------------------------------------------------------------------------
+     // settings for HeI part
+     //----------------------------------------------------------------------------------------------
+-    parser_read(pfc, "number of helium shells", ival, found, show_params);
++    parser_read_int(pfc, "number of helium shells", ival, found, show_params);
+     if(found) CR.nShellsHeI=ival;
+ 
+-    parser_read(pfc, "HI absorption", ival, found, show_params);
++    parser_read_int(pfc, "HI absorption", ival, found, show_params);
+     if(found) CR.HI_absorption=ival;
+ 
+-    parser_read(pfc, "spin forbidden transitions", ival, found, show_params);
++    parser_read_int(pfc, "spin forbidden transitions", ival, found, show_params);
+     if(found) CR.spin_forbidden=ival;
+ 
+-    parser_read(pfc, "HeI feedback setting", ival, found, show_params);
++    parser_read_int(pfc, "HeI feedback setting", ival, found, show_params);
+     if(found) CR.HeI_Feedback=ival;
+ 
+     return;
+@@ -152,13 +152,13 @@ void read_Recfast_pp_params_from_file(file_content &pfc, RecPars &R, bool show_p
+     // standard recombination physics settings
+     // redshift range and number of points will be set by cosmology object, so don't bother
+     //----------------------------------------------------------------------------------------------
+-    parser_read(pfc, "Recfast fudge factor", dval, found, show_params);
++    parser_read_double(pfc, "Recfast fudge factor", dval, found, show_params);
+     if(found) R.F=dval;
+     
+-    parser_read(pfc, "include correction function", ival, found, show_params);
++    parser_read_int(pfc, "include correction function", ival, found, show_params);
+     if(found) R.include_CF=(bool)ival;
+     
+-    parser_read(pfc, "A2s1s", dval, found, show_params);
++    parser_read_double(pfc, "A2s1s", dval, found, show_params);
+     if(found) R.A2s1s=dval;
+     
+     //==============================================================================================
+@@ -166,54 +166,54 @@ void read_Recfast_pp_params_from_file(file_content &pfc, RecPars &R, bool show_p
+     //----------------------------------------------------------------------------------------------
+     // annihilation
+     //----------------------------------------------------------------------------------------------
+-    parser_read(pfc, "f_ann", dval, found, show_params);
++    parser_read_double(pfc, "f_ann", dval, found, show_params);
+     if(found) R.f_ann=dval;
+ 
+     //----------------------------------------------------------------------------------------------
+     // decay
+     //----------------------------------------------------------------------------------------------
+-    parser_read(pfc, "f_dec", dval, found, show_params);
++    parser_read_double(pfc, "f_dec", dval, found, show_params);
+     if(found) R.f_dec=dval;
+ 
+     if(R.f_dec>0) {
+-        parser_read(pfc, "Gamma_dec", dval, found, show_params);
++        parser_read_double(pfc, "Gamma_dec", dval, found, show_params);
+         if(found) R.Gamma_dec=dval;
+     }
+     
+     //----------------------------------------------------------------------------------------------
+     // magnetic field heating
+     //----------------------------------------------------------------------------------------------
+-    parser_read(pfc, "B0", dval, found, show_params);
++    parser_read_double(pfc, "B0", dval, found, show_params);
+     if(found) R.B0=dval;
+ 
+     if(R.B0>0.0) {
+-        parser_read(pfc, "include turbulent decay", ival, found, show_params);
++        parser_read_int(pfc, "include turbulent decay", ival, found, show_params);
+         if(found) R.turb=(bool)ival;
+         
+-        parser_read(pfc, "include ambipolar diffusion", ival, found, show_params);
++        parser_read_int(pfc, "include ambipolar diffusion", ival, found, show_params);
+         if(found) R.ambi=(bool)ival;
+         
+-        parser_read(pfc, "nB", dval, found, show_params);
++        parser_read_double(pfc, "nB", dval, found, show_params);
+         if(found) R.nB=dval;
+ 
+-        parser_read(pfc, "Paoletti-Finelli Lorentz", ival, found, show_params);
++        parser_read_int(pfc, "Paoletti-Finelli Lorentz", ival, found, show_params);
+         if(found) R.KK_or_PF_Lorentz=(bool)ival;
+     }
+     
+     //----------------------------------------------------------------------------------------------
+     // variation of alpha and me/mp
+     //----------------------------------------------------------------------------------------------
+-    parser_read(pfc, "Variation mode", ival, found, show_params);
++    parser_read_int(pfc, "Variation mode", ival, found, show_params);
+     if(found) R.RM=ival;
+ 
+     if(R.RM>0) {
+-        parser_read(pfc, "alp/alp_ref", dval, found, show_params);
++        parser_read_double(pfc, "alp/alp_ref", dval, found, show_params);
+         if(found) R.aS=dval;
+         
+-        parser_read(pfc, "me/me_ref", dval, found, show_params);
++        parser_read_double(pfc, "me/me_ref", dval, found, show_params);
+         if(found) R.mS=dval;
+ 
+-        parser_read(pfc, "power for (1+z)^p", dval, found, show_params);
++        parser_read_double(pfc, "power for (1+z)^p", dval, found, show_params);
+         if(found) R.pS=dval;
+     }
+     
+@@ -234,8 +234,8 @@ void read_entries_from_parameter_file(string filename, Parameters_form_initfile
+     //==============================================================================================
+     // reset verbosity level
+     //==============================================================================================
+-    parser_read(pfc, "verbosity level CosmoRec", ival, found, 0);
+-    if(!found) parser_read(pfc, "verbosity level Recfast++", ival, found, 0);
++    parser_read_int(pfc, "verbosity level CosmoRec", ival, found, 0);
++    if(!found) parser_read_int(pfc, "verbosity level Recfast++", ival, found, 0);
+     if(found) inp.verbosity=ival;
+ 
+     if(inp.verbosity>-1)
+@@ -243,31 +243,31 @@ void read_entries_from_parameter_file(string filename, Parameters_form_initfile
+     
+     bool show_params=(inp.verbosity > 3 ? 1 : 0);
+     // read again to show the parameter...
+-    if(show_params) parser_read(pfc, "verbosity level CosmoRec", ival, found, show_params);
++    if(show_params) parser_read_int(pfc, "verbosity level CosmoRec", ival, found, show_params);
+ 
+     //==============================================================================================
+     // path etc
+     //==============================================================================================
+-    parser_read(pfc, "path for output", sval, found, show_params);
++    parser_read_string(pfc, "path for output", sval, found, show_params);
+     if(found) inp.path=sval;
+     
+     // create output directory if it does not exist
+     bool dir_message=(inp.verbosity>1 ? 1 : 0);
+     create_directory_if_it_does_not_exist(inp.path, dir_message);
+ 
+-    parser_read(pfc, "addition to name for output", sval, found, show_params);
++    parser_read_string(pfc, "addition to name for output", sval, found, show_params);
+     if(found) inp.addname=sval;
+     
+     //----------------------------------------------------------------------------------------------
+     // info for redshift output
+     //----------------------------------------------------------------------------------------------
+-    parser_read(pfc, "nzpts", ival, found, show_params);
++    parser_read_int(pfc, "nzpts", ival, found, show_params);
+     if(found) inp.nz=ival;
+     
+-    parser_read(pfc, "zstart", dval, found, show_params);
++    parser_read_double(pfc, "zstart", dval, found, show_params);
+     if(found) inp.zstart=dval;
+     
+-    parser_read(pfc, "zend", dval, found, show_params);
++    parser_read_double(pfc, "zend", dval, found, show_params);
+     if(found) inp.zend=dval;
+ 
+     //==============================================================================================
