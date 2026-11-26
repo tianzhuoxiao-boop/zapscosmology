@@ -23,6 +23,8 @@ def load(path=None, sets=()):
         raise ValueError("config: `yaml` (the cobaya yaml of the posterior) is required")
     # ${VAR} in python / env / paths come from the shell; an env entry whose variable is unset is dropped (inherited as is)
     ex = lambda v: os.path.expandvars(v) if isinstance(v, str) else v
+    if any("$" in str(ex((cfg.get("env") or {}).get(k, ""))) for k in ("PYTHONPATH", "GFLCAMB_JAXLIKES")):
+        raise ValueError("set CAMB_PATH (CAMB 1.6.7 + CosmoRec build, see SETUP.md) and GFLCAMB_JAXLIKES before running")
     cfg["env"] = {k: ex(v) for k, v in (cfg.get("env") or {}).items() if "$" not in str(ex(v))}
     cfg["python"] = ex(cfg.get("python") or "")
     if not cfg["python"] or "$" in cfg["python"]:
