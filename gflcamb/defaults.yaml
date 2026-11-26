@@ -1,4 +1,4 @@
-# gflcamb defaults = the settings validated on real CAMB (examples/w0wamnu_from_lcdm, 2026-11-12/13).
+# gflcamb defaults = the settings validated on real CAMB (examples/w0wamnu, 2026-11-12/13).
 # A run config states only what differs; nested keys merge; `--set a.b=v` overrides one value on the command line.
 
 # ---- the problem -------------------------------------------------------------------------------------------------------
@@ -26,7 +26,7 @@ fast_partials: jax          # nuisance partials: jax (CMB-SPA likelihood set onl
 
 # ---- 1. init: trust-region FD Newton + box-aware EL2O (gflcamb.init; native) ------------------------------------------
 init:
-  x0: null                 # start point(s): an .npz with x_opt + pnames (e.g. examples/.../start_w0wamnu_from_lcdm_min.npz), a list, or null
+  x0: null                 # start point(s): an .npz with x_opt + pnames (e.g. examples/w0wamnu/start_lcdm_bestfit.npz), a list, or null
   runs: auto               # parallel Newton runs: min(4, max(2, pool // Hessian batch))
   dec_tol: 0.5             # stop at PD-repaired Newton decrement < 0.5 nat = the CAMB FD noise floor (LESSONS 6)
   max_it: 60

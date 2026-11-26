@@ -1,4 +1,4 @@
-"""Stage 1: find the posterior mode and a Gaussian around it (validated on CAMB, examples/w0wamnu_from_lcdm, jobs 61214256 / 61215598).
+"""Stage 1: find the posterior mode and a Gaussian around it (validated on CAMB, examples/w0wamnu, jobs 61214256 / 61215598).
 
   starts   the user's start point(s) (cfg x0), then draws of the yaml's ref distribution: K = 2-4 parallel runs
   probe    ONE round at the best start: noise level (ECnoise) and axis scales                        (newton.probe_steps)

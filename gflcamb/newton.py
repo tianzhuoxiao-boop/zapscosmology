@@ -1,7 +1,7 @@
 """Trust-region FD Newton for the posterior mode, built for an MPI pool of CAMB evaluations.
 
 Validated on real CAMB (w0wa+mnu, DESI DR2 BAO + lite CMB, 4 Perlmutter nodes, job 61214256): from the LCDM best fit to the
-cobaya w0wa+mnu minimum in 2-5 Newton iterations (see ../TRANSFERS.md, ../LESSONS.md).  Numerically identical to the
+cobaya w0wa+mnu minimum in 2-5 Newton iterations (see the README note on LESSONS references).  Numerically identical to the
 validated gradfree_laps/gfl/optim.py (2026-11-12); research-only paths removed.
 
 Pieces (with references):

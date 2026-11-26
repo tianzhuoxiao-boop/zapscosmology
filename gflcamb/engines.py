@@ -1,4 +1,4 @@
-"""Adapters to the validated research engines (../gradfree_laps): exploration (sparsefd_mclmc.py), band hand-off (make_rows_inputs.py)
+"""Adapters to the validated research engines (the scripts in this repo root): exploration (sparsefd_mclmc.py), band hand-off (make_rows_inputs.py)
 and endpoint-MH production (run_real.py), all driven through the research pipeline.py, which handles their flags, MPI launch,
 deadlines and resume.  Each adapter writes ONE complete research config (research configs/defaults.yaml merged in explicitly) into
 the run directory and runs `pipeline.py <cfg> <tag> --only <stage>` in the engine directory.
@@ -20,7 +20,7 @@ def _stem(cfg):
 
 
 def research_config(cfg, tag, wall_min=None):
-    """gflcamb config -> research pipeline config (dict), validated settings (examples/w0wamnu_from_lcdm)."""
+    """gflcamb config -> research pipeline config (dict), validated settings (examples/w0wamnu)."""
     ed = cfg["engine_dir"]; E, Pr = cfg["explore"], cfg["production"]
     base = yaml.safe_load(open(os.path.join(ed, "configs", "defaults.yaml")))
     if E.get("surrogate", "quad+mlp") != "quad+mlp":

@@ -31,7 +31,7 @@ export GFLCAMB_JAXLIKES=/path/to/jaxlikes
 cd gflcamb
 # login node: check the commands each stage will run
 $GFL_PYTHON -m gflcamb.pipeline examples/w0wamnu/run.yaml w0wamnu_s1 --dry-run
-# 4 CPU nodes, ~25 min: the whole pipeline (it launches each stage with srun itself)
+# 4 CPU nodes, ~25-30 min: the whole pipeline (it launches each stage with srun itself)
 salloc -N 4 -C cpu -q interactive -t 00:45:00 -A <account> \
   bash -c "cd $PWD && $GFL_PYTHON -m gflcamb.pipeline examples/w0wamnu/run.yaml w0wamnu_s1"
 ```
@@ -43,3 +43,6 @@ after one stage; `--set production.ess_target=2000` overrides one value.
 For your own posterior: copy `examples/w0wamnu/run.yaml`, point `yaml:` at your cobaya yaml (`x0:` is an optional start
 point, e.g. a best fit). The first run writes `cosmo_yamls/<stem>.params.npz` (the prior box); delete it if you change
 the yaml's params block.
+
+Code comments that cite `LESSONS n`, `RESULTS.md sec. n`, `RESEARCH_PROGRAM` or `runs_*/` scripts point to the research
+notebook this code was distilled from; it is not part of this repo and is not needed to run anything.
