@@ -67,7 +67,7 @@ For plots, `getdist.MCSamples(samples=draws, names=names)` works directly.
 | example | model and data | d | CAMB | 4 nodes |
 |---|---|---|---|---|
 | `examples/omegak` | ΛCDM + Ω_k; DESI DR2 BAO (public) + CMB (Planck low-ℓ, CamSpec-lite, ACT DR6-lite, SPT-3G D1-lite, CMB lensing) | 13 | 2.0 | ~21 min, ~16k calls |
-| `examples/w0wamnu` | w0wa + Σm_ν; DESI DR2 BAO + Lyα + the same CMB | 15 | 1.6.7 | ~12 min, ~16k calls |
+| `examples/w0wamnu` | w0wa + Σm_ν; DESI DR2 BAO + Lyα + the same CMB | 15 | 1.6.7 | 12-14 min, 16-18k calls |
 | `examples/w0wamnu_fullcmb` | w0wa + Σm_ν; DESI DR2 BAO + Lyα + full CMB likelihoods (Planck CamSpec NPIPE TTTEEE, ACT DR6 MFLike, SPT-3G D1 multifrequency, low-ℓ, lensing) | 90 | 1.6.7 | ~55 min, ~50k calls |
 
 Each directory holds the cobaya yaml (`cobaya.yaml`) and the run config (`run.yaml`). The two `w0wamnu` examples read the
@@ -101,6 +101,30 @@ Useful options of `zaps.run` (the launcher passes them through):
 **Resuming.** Each stage writes `<out_dir>/<tag>_<stage>.pkl`, and an existing stage file is loaded instead of recomputed.
 Rerunning the same command after a timeout continues where it stopped (exploration checkpoints itself every 10 minutes;
 production keeps `<tag>_draws_partial.npz`). Use a new tag for a new run.
+
+## Many nuisance parameters: fit them first
+
+With tens of nuisance parameters (foregrounds, calibrations, bandpass shifts) a start point that only knows the
+cosmology is far from the best fit: in the 90-parameter example the ΛCDM cosmology with all nuisances at their cobaya
+reference values sits about 1500 nats below the maximum. Searching for the best fit from there wastes most of the
+initialisation on parameters that cost nothing to move.
+
+Set
+
+```yaml
+init:
+  x0: start_lcdm.npz      # cosmology of your best guess; nuisances can stay at the cobaya reference values
+  fast_fit: true
+```
+
+and the initialisation first maximises the posterior over the nuisance parameters alone, at the cosmology of the start
+point: one CAMB call, then a few hundred evaluations of the likelihoods at the cached spectra with exact JAX gradients
+(seconds to a minute). The log line `INIT start 0: nuisance fit log p ... -> ...` reports the gain. The joint best-fit
+search over all parameters starts from the fitted point. `examples/w0wamnu_fullcmb/run.yaml` does this; it is not needed
+for the 13- and 15-parameter examples, which have 6 nuisances each.
+
+A start file is an `.npz` with `x_opt` (one row, in the order of the sampled parameters) and `pnames`. The simplest way
+to make one is to take the cobaya reference point and overwrite the cosmological entries with your best guess.
 
 ## Parallelisation
 
