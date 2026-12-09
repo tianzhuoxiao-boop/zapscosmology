@@ -1,0 +1,14 @@
+# w0wa + Sigma mnu, DESI DR2 BAO (+ Lya) + FULL CMB likelihoods: Planck CamSpec NPIPE TTTEEE + ACT DR6 MFLike + SPT-3G D1
+# multifrequency + low-l + lensing, CAMB 1.6.7 + CosmoRec.  d = 90: 9 CAMB parameters + 81 nuisances (JAX partials).
+# Validated on 4 Perlmutter CPU nodes: init ~9 min, exploration ~27 min, production ~17 min (~55 min, ~48k CAMB calls + init).
+# An interactive allocation is at most 1 hour: if it runs out, rerun the same command in a new one (the run resumes).
+# Everything not set here = zaps/defaults.yaml.
+yaml: cobaya.yaml             # paths are relative to this file
+out_dir: runs
+init:
+  x0: start_lcdm.npz          # LCDM cosmology, nuisances at the cobaya reference values (fitted by fast_fit below)
+  el2o: true
+  runs: 1
+  fast_fit: true              # first fit the 81 nuisances of the start at its cosmology (one CAMB call, cached spectra)
+explore:
+  log_every: 35

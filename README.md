@@ -68,10 +68,12 @@ For plots, `getdist.MCSamples(samples=draws, names=names)` works directly.
 |---|---|---|---|---|
 | `examples/omegak` | ΛCDM + Ω_k; DESI DR2 BAO (public) + CMB (Planck low-ℓ, CamSpec-lite, ACT DR6-lite, SPT-3G D1-lite, CMB lensing) | 13 | 2.0 | ~21 min, ~16k calls |
 | `examples/w0wamnu` | w0wa + Σm_ν; DESI DR2 BAO + Lyα + the same CMB | 15 | 1.6.7 | ~12 min, ~16k calls |
+| `examples/w0wamnu_fullcmb` | w0wa + Σm_ν; DESI DR2 BAO + Lyα + full CMB likelihoods (Planck CamSpec NPIPE TTTEEE, ACT DR6 MFLike, SPT-3G D1 multifrequency, low-ℓ, lensing) | 90 | 1.6.7 | ~55 min, ~50k calls |
 
-Each directory holds the cobaya yaml (`cobaya.yaml`) and the run config (`run.yaml`). `w0wamnu` reads the DESI Lyα BAO
-likelihood from the DESI collaboration disk at NERSC (DESI members only); `omegak` uses public likelihoods only.
-Both use `recombination_model: CosmoRec`, so CAMB must be built with CosmoRec (`setup/build_camb_cosmorec.sh`);
+Each directory holds the cobaya yaml (`cobaya.yaml`) and the run config (`run.yaml`). The two `w0wamnu` examples read the
+DESI Lyα BAO likelihood from the DESI collaboration disk at NERSC (DESI members only); `omegak` uses public likelihoods
+only. The 90-parameter example has 81 nuisance parameters, all with exact JAX gradients; it takes about one hour, so plan
+for a second allocation (rerunning the same command resumes). All use `recombination_model: CosmoRec`, so CAMB must be built with CosmoRec (`setup/build_camb_cosmorec.sh`);
 `omegak` is set up for CAMB 2.0, which evaluates faster.
 
 ## Your own posterior

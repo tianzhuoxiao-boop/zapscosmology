@@ -42,8 +42,9 @@ export COBAYA_PACKAGES_PATH=$SCRATCH/cobaya-packages
 cobaya-install examples/omegak/cobaya.yaml -p $COBAYA_PACKAGES_PATH --skip camb
 ```
 
-`examples/w0wamnu` additionally reads the DESI Lyα BAO likelihood from the DESI collaboration disk at NERSC
-(`python_path` in its yaml; DESI members only).
+For `examples/w0wamnu_fullcmb` run the same `cobaya-install` on its yaml (Planck NPIPE CamSpec and ACT DR6 MFLike data).
+The `w0wamnu` examples additionally read the DESI Lyα BAO likelihood from the DESI collaboration disk at NERSC
+(`python_path` in their yamls; DESI members only).
 
 ## 4. Environment variables
 
