@@ -23,7 +23,7 @@ nuisances: exact gradients from the JAX likelihoods in `zaps/jaxlikes`, at no ex
 ## Install
 
 ```bash
-git clone https://github.com/tianzhuoxiao-boop/gflcamb.git zaps
+git clone https://github.com/tianzhuoxiao-boop/zapscosmology.git
 ```
 
 No build step: the launch script puts the clone on `PYTHONPATH`. You need a Python environment with cobaya, the likelihoods
@@ -32,7 +32,7 @@ of your yaml, JAX and MPI, plus CAMB — see [SETUP.md](SETUP.md).
 ## Quick start (Perlmutter)
 
 ```bash
-cd zaps
+cd zapscosmology
 export ZAPS_PYTHON=/path/to/env/bin/python          # the environment's python
 export CAMB_PATH=/path/to/CAMB                      # directory that contains camb/ (omit if CAMB is installed in the env)
 
