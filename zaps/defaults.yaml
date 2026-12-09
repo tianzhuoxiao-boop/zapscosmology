@@ -27,6 +27,7 @@ explore:
   trust: false
   fresh_score: 5
   probe_every: 50         # held-out probe diagnostics in the log
+  log_every: 50           # integration steps between progress lines in the log
   nsteps: 15000           # budget
   stop: plateau           # zaps.stops.EXPLORE_STOPS
   stop_opts: {d2_thr: 0.15, anneal: false, d2_tau_c: 5, tilt_guard: true, width_tol: ens}   # D2 windows = 5 x the paid-log p autocorrelation time (2026-12-02);
