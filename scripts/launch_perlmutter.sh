@@ -20,4 +20,10 @@ export SLURM_HOSTFILE=$HF; NR=$(wc -l < "$HF")
 echo "START $TAG $(date +%T): ${#H[@]} nodes, $NR ranks ($((NR - 1)) workers); log $LOG/$TAG.driver.log"
 srun -n "$NR" --distribution=arbitrary --whole --cpu-bind=none bash "$REPO/scripts/pin_perlmutter.sh" "$PY" -u -m zaps.run "$CFG" "$TAG" "$@" \
     > "$LOG/$TAG.driver.log" 2>&1
-rc=$?; echo "END $TAG rc=$rc $(date +%T)"; grep -E "done:|TOTAL" "$LOG/$TAG.driver.log" | tail -5; exit $rc
+rc=$?; grep -E "done:|TOTAL" "$LOG/$TAG.driver.log" | tail -5
+# The MPI workers can crash in interpreter teardown (CAMB / JAX / MPI) after every output is written; srun then reports
+# segmentation faults and a non-zero code.  Success is judged from the log, not from that exit code.
+if grep -q "Traceback" "$LOG/$TAG.driver.log" || ! grep -q "done:" "$LOG/$TAG.driver.log"; then
+    echo "END $TAG FAILED (srun rc=$rc) $(date +%T): see $LOG/$TAG.driver.log"; exit 1
+fi
+echo "END $TAG ok $(date +%T)"; exit 0

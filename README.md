@@ -4,7 +4,7 @@ ZAPS is a fast sampler for cosmological posteriors defined by a [cobaya](https:/
 likelihoods). It uses only posterior values (no gradients of the Boltzmann code), adapts every stage to the posterior and
 to the size of the worker pool, and runs on an MPI pool of CPU workers. This repository is its implementation for
 cobaya + CAMB. Typical cost on 4 Perlmutter CPU nodes:
-10-15 minutes and ~15k CAMB calls for a DESI + CMB posterior, instead of hours of MCMC.
+10-20 minutes and ~16k CAMB calls for a DESI + CMB posterior, instead of hours of MCMC.
 
 ```
 cobaya yaml ─> init ─> explore ─> hand-off ─> production ─> posterior draws
@@ -47,6 +47,10 @@ scripts/launch_perlmutter.sh examples/omegak/run.yaml omk1
 The launcher prints a one-line summary per stage when it finishes; follow a run with
 `tail -f examples/omegak/runs/omk1.log`.
 
+At the very end `srun` may print `Segmentation fault` lines for some workers: they crash while the Python interpreter
+shuts down (CAMB / JAX / MPI teardown), after all outputs are written. This is harmless; the launcher reports `END <tag> ok`
+based on the log.
+
 Output: `examples/omegak/runs/omk1_draws.npz`
 
 ```python
@@ -62,7 +66,7 @@ For plots, `getdist.MCSamples(samples=draws, names=names)` works directly.
 
 | example | model and data | d | CAMB | 4 nodes |
 |---|---|---|---|---|
-| `examples/omegak` | ΛCDM + Ω_k; DESI DR2 BAO (public) + CMB (Planck low-ℓ, CamSpec-lite, ACT DR6-lite, SPT-3G D1-lite, CMB lensing) | 13 | 2.0 | ~15 min |
+| `examples/omegak` | ΛCDM + Ω_k; DESI DR2 BAO (public) + CMB (Planck low-ℓ, CamSpec-lite, ACT DR6-lite, SPT-3G D1-lite, CMB lensing) | 13 | 2.0 | ~21 min, ~16k calls |
 | `examples/w0wamnu` | w0wa + Σm_ν; DESI DR2 BAO + Lyα + the same CMB | 15 | 1.6.7 | ~12 min, ~16k calls |
 
 Each directory holds the cobaya yaml (`cobaya.yaml`) and the run config (`run.yaml`). `w0wamnu` reads the DESI Lyα BAO
