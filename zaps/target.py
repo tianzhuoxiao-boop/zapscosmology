@@ -1,6 +1,6 @@
 """Target = batched log posterior of a cobaya yaml + box + exact partials for the "fast" parameters.
 
-Wraps gflcamb.cobaya_target.build (MPI pool under srun, serial otherwise).  Every true log p evaluation goes through
+Wraps zaps.cobaya_target.build (MPI pool under srun, serial otherwise).  Every true log p evaluation goes through
 Target.logp / Target.fast_grad and is counted in Target.calls.
 
 Slow parameters = the sampled parameters the Boltzmann code depends on (paid by finite differences).  Fast parameters = every

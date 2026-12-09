@@ -1,7 +1,9 @@
-# gflcamb: gradient-free LAPS for cobaya posteriors
+# ZAPS: zeroth-order adaptive parallel sampler
 
-A fast sampler for cosmological posteriors defined by a [cobaya](https://cobaya.readthedocs.io) yaml (CAMB + likelihoods).
-It needs no gradients of the Boltzmann code and runs on an MPI pool of CPU workers. Typical cost on 4 Perlmutter CPU nodes:
+ZAPS is a fast sampler for cosmological posteriors defined by a [cobaya](https://cobaya.readthedocs.io) yaml (CAMB +
+likelihoods). It uses only posterior values (no gradients of the Boltzmann code), adapts every stage to the posterior and
+to the size of the worker pool, and runs on an MPI pool of CPU workers. This repository is its implementation for
+cobaya + CAMB. Typical cost on 4 Perlmutter CPU nodes:
 10-15 minutes and ~15k CAMB calls for a DESI + CMB posterior, instead of hours of MCMC.
 
 ```
@@ -11,17 +13,17 @@ cobaya yaml ─> init ─> explore ─> hand-off ─> production ─> posterior 
 | stage | what it does |
 |---|---|
 | **init** | noise-aware trust-region Newton to the best fit, Laplace approximation, EL2O Gaussian fit |
-| **explore** | LAPS (ensemble microcanonical dynamics) on a surrogate of log p (quadratic + MLP residual) trained on sparse finite differences of the true posterior |
+| **explore** | ensemble microcanonical dynamics on a surrogate of log p (quadratic + MLP residual) trained on sparse finite differences of the true posterior |
 | **hand-off** | selects the converged part of the exploration as training set and start ensemble |
 | **production** | Metropolis-Hastings with surrogate trajectories: every accepted point is an exact cobaya evaluation, so the draws target the exact posterior |
 
 Parameters are split automatically into **slow** ones (inputs of CAMB: finite differences) and **fast** ones (likelihood
-nuisances: exact gradients from the JAX likelihoods in `gflcamb/jaxlikes`, at no extra CAMB call).
+nuisances: exact gradients from the JAX likelihoods in `zaps/jaxlikes`, at no extra CAMB call).
 
 ## Install
 
 ```bash
-git clone https://github.com/tianzhuoxiao-boop/gflcamb.git
+git clone https://github.com/tianzhuoxiao-boop/gflcamb.git zaps
 ```
 
 No build step: the launch script puts the clone on `PYTHONPATH`. You need a Python environment with cobaya, the likelihoods
@@ -30,12 +32,12 @@ of your yaml, JAX and MPI, plus CAMB — see [SETUP.md](SETUP.md).
 ## Quick start (Perlmutter)
 
 ```bash
-cd gflcamb
-export GFL_PYTHON=/path/to/env/bin/python          # the environment's python
+cd zaps
+export ZAPS_PYTHON=/path/to/env/bin/python          # the environment's python
 export CAMB_PATH=/path/to/CAMB                      # directory that contains camb/ (omit if CAMB is installed in the env)
 
 # 1. once per yaml, on a login node (~1 min): checks that the model loads, writes the parameter caches next to the yaml
-PYTHONPATH=$CAMB_PATH:$PWD $GFL_PYTHON -m gflcamb.prepare examples/omegak/cobaya.yaml
+PYTHONPATH=$CAMB_PATH:$PWD $ZAPS_PYTHON -m zaps.prepare examples/omegak/cobaya.yaml
 
 # 2. run on 4 CPU nodes
 salloc -N 4 -C cpu -q interactive -t 00:30:00 -A <account>
@@ -78,11 +80,11 @@ Both use `recombination_model: CosmoRec`, so CAMB must be built with CosmoRec (`
    out_dir: runs
    ```
    Optional: `init: {x0: start.npz}` with a start point, e.g. the ΛCDM best fit (`.npz` with `x_opt` and `pnames`, a `.npy`,
-   or a list). Everything else defaults to `gflcamb/defaults.yaml`, the settings the examples were validated with.
-3. `python -m gflcamb.prepare my_model.yaml` on a login node, then `scripts/launch_perlmutter.sh my_run.yaml <tag>` in an
+   or a list). Everything else defaults to `zaps/defaults.yaml`, the settings the examples were validated with.
+3. `python -m zaps.prepare my_model.yaml` on a login node, then `scripts/launch_perlmutter.sh my_run.yaml <tag>` in an
    allocation.
 
-Useful options of `gflcamb.run` (the launcher passes them through):
+Useful options of `zaps.run` (the launcher passes them through):
 
 | option | effect |
 |---|---|
@@ -108,9 +110,9 @@ batch ("wave") of points to all workers at once.
   cores plus 48 workers.
 - **Driver.** Surrogate fits run on the driver in a background thread while the workers evaluate, so they cost little wall
   time on CPU. A GPU is not needed.
-- **Other clusters.** Any launcher works as long as it starts `python -m gflcamb.run <run.yaml> <tag>` on all ranks
+- **Other clusters.** Any launcher works as long as it starts `python -m zaps.run <run.yaml> <tag>` on all ranks
   under Slurm `srun` (the pool size is read from `SLURM_NTASKS`), with `OMP_NUM_THREADS` set and ranks pinned to disjoint
-  cores, e.g. `srun -n 256 -c 4 --cpu-bind=cores python -m gflcamb.run run.yaml tag`. Without `srun` the same command
+  cores, e.g. `srun -n 256 -c 4 --cpu-bind=cores python -m zaps.run run.yaml tag`. Without `srun` the same command
   runs serially in one process, which is only useful for checks.
 
 ## Checking a result
@@ -124,7 +126,7 @@ batch ("wave") of points to all workers at once.
 ## Layout
 
 ```
-gflcamb/            the package: run.py (driver), init/optim/el2o, explore, handoff, production, stops, surrogate, dynamics
+zaps/            the package: run.py (driver), init/optim/el2o, explore, handoff, production, stops, surrogate, dynamics
   cobaya_target.py  cobaya model per MPI rank, pool, nuisance gradients
   jaxlikes/         JAX ports of the CMB likelihoods
   defaults.yaml     every setting and its validated value

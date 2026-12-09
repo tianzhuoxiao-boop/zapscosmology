@@ -4,7 +4,7 @@
 
 ```bash
 module load python PrgEnv-gnu
-conda create -n gflcamb python=3.11 gsl -c conda-forge -y && conda activate gflcamb
+conda create -n zaps python=3.11 gsl -c conda-forge -y && conda activate zaps
 
 pip install cobaya numpy scipy pyyaml "jax[cpu]" optax pocomc dill
 MPICC="cc -shared" pip install --force-reinstall --no-cache-dir --no-binary=mpi4py mpi4py     # mpi4py on Cray MPICH
@@ -48,10 +48,10 @@ cobaya-install examples/omegak/cobaya.yaml -p $COBAYA_PACKAGES_PATH --skip camb
 ## 4. Environment variables
 
 ```bash
-export GFL_PYTHON=$(which python)
+export ZAPS_PYTHON=$(which python)
 export CAMB_PATH=$SCRATCH/camb2/CAMB                 # the CAMB build for the yaml you run
 export COBAYA_PACKAGES_PATH=$SCRATCH/cobaya-packages
 ```
 
-Then follow the Quick start in [README.md](README.md). `python -m gflcamb.prepare <yaml>` is the installation check: it
+Then follow the Quick start in [README.md](README.md). `python -m zaps.prepare <yaml>` is the installation check: it
 builds the model, evaluates the posterior once and reports the slow / fast parameter split.

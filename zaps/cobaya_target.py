@@ -1,28 +1,28 @@
 """A cobaya posterior (CAMB + likelihoods) as a host-evaluated target.
 
-`build(yaml)` returns the raw target that gflcamb.target.Target wraps:
+`build(yaml)` returns the raw target that zaps.target.Target wraps:
 
   * under `srun` with more than one MPI rank, rank 0 is the driver and every other rank is a worker that owns one cobaya
     model (one CAMB instance) and serves evaluations until the driver closes the pool;
-  * otherwise this process evaluates serially (login-node checks, tests, `python -m gflcamb.prepare`).
+  * otherwise this process evaluates serially (login-node checks, tests, `python -m zaps.prepare`).
 
 The value is cobaya's exact log posterior.  A worker can also return, from the SAME theory call, the exact partial derivatives
 with respect to the "fast" parameters (likelihood nuisances, which are not inputs of the Boltzmann code): JAX autodiff of the
-ported likelihoods in gflcamb/jaxlikes at the cached spectra, central finite differences at the cached theory for any nuisance
+ported likelihoods in zaps/jaxlikes at the cached spectra, central finite differences at the cached theory for any nuisance
 without a JAX port, plus the gradient of the prior.
 
 Environment (all optional):
-  GFL_POOL=0          never open an MPI pool (serial evaluation even under srun)
-  GFL_NUIS_GRAD=fd    finite-difference nuisance partials everywhere (no JAX likelihoods)
-  GFL_EAGER_WORKER=1  workers build their cobaya model before the first task instead of on it
-  GFL_TIMING=1        append (time, rows, wave wall, max worker s, mean worker s) per pool wave to $GFL_TIMING_OUT
+  ZAPS_POOL=0          never open an MPI pool (serial evaluation even under srun)
+  ZAPS_NUIS_GRAD=fd    finite-difference nuisance partials everywhere (no JAX likelihoods)
+  ZAPS_EAGER_WORKER=1  workers build their cobaya model before the first task instead of on it
+  ZAPS_TIMING=1        append (time, rows, wave wall, max worker s, mean worker s) per pool wave to $ZAPS_TIMING_OUT
 """
 import copy, os, re, sys, time
 os.environ.setdefault("JAX_PLATFORMS", "cpu")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 import numpy as np
 
-YAML_ENV = "GFLCAMB_YAML"             # set by build(); the workers (same command line, same environment) read it
+YAML_ENV = "ZAPS_YAML"             # set by build(); the workers (same command line, same environment) read it
 _POOLS = []                           # MPI pools opened here (closed by hard_exit)
 GLOBAL_T = None                       # this rank's CobayaModel
 
@@ -124,7 +124,7 @@ class CobayaModel:
 
 # ====================================================================== worker functions (run on the rank that owns the model)
 def eager_worker_init():
-    if os.environ.get("GFL_EAGER_WORKER") == "1":
+    if os.environ.get("ZAPS_EAGER_WORKER") == "1":
         try:
             _init_worker()
         except Exception as e:
@@ -303,7 +303,7 @@ def eval_profile(task):
     of eval_logp_nuisgrad_jax.  Solver: projected Newton with a cached metric -- the fast-fast curvature A = -d2 log p / dv2 is
     measured ONCE per worker (forward differences of the exact gradient, len(idx) cached evaluations) because at fixed spectra the
     nuisance problem is close to quadratic and its curvature hardly depends on the cosmology; each step is the exact box-constrained
-    maximiser of the quadratic model (gflcamb.optim.tr_solve_box, active set), with backtracking and a BFGS correction of the metric
+    maximiser of the quadratic model (zaps.optim.tr_solve_box, active set), with backtracking and a BFGS correction of the metric
     inside the solve.  Stop: predicted gain of the constrained step < tol nats (asked well below the CAMB noise).  The metric is
     re-measured when a solve needs more than `refresh` steps (a stale metric shows up as slow convergence).
     (First version, same day: L-BFGS-B with per-axis scaling -- 328 evaluations without converging on the 81 correlated nuisances.)
@@ -406,7 +406,7 @@ def eval_nuisfit(task):
 
 
 def eval_logp_timed(x):
-    """2026-10-28 (GFL_TIMING=1): eval_logp + this worker's compute seconds, for pool idle / sync accounting."""
+    """2026-10-28 (ZAPS_TIMING=1): eval_logp + this worker's compute seconds, for pool idle / sync accounting."""
     t = time.time(); v = eval_logp(x); return v, time.time() - t
 
 
@@ -464,7 +464,7 @@ class _CobayaBox:
 
 
 def _nuisgrad_fn():
-    return eval_logp_nuisgrad_jax if os.environ.get("GFL_NUIS_GRAD", "jax") == "jax" else eval_logp_nuisgrad
+    return eval_logp_nuisgrad_jax if os.environ.get("ZAPS_NUIS_GRAD", "jax") == "jax" else eval_logp_nuisgrad
 
 
 def build(yaml, verbose=True):
@@ -474,7 +474,7 @@ def build(yaml, verbose=True):
     global GLOBAL_T
     yaml = os.path.abspath(yaml); cache, sfile = cache_files(yaml); name = os.path.splitext(os.path.basename(yaml))[0]
     os.environ[YAML_ENV] = yaml
-    if int(os.environ.get("SLURM_STEP_NUM_TASKS", "1")) > 1 and os.environ.get("GFL_POOL", "1") == "1":
+    if int(os.environ.get("SLURM_STEP_NUM_TASKS", "1")) > 1 and os.environ.get("ZAPS_POOL", "1") == "1":
         from pocomc import MPIPool
         pool = MPIPool(use_dill=True)
         if pool.is_worker():                              # workers never return: they serve evaluations until the driver closes
@@ -482,7 +482,7 @@ def build(yaml, verbose=True):
         import atexit
         atexit.register(pool.close); _POOLS.append(pool)
         if not (_fresh(cache, yaml) and _fresh(sfile, yaml)):
-            raise RuntimeError(f"{cache} / {sfile} missing or older than the yaml: run `python -m gflcamb.prepare {yaml}` once "
+            raise RuntimeError(f"{cache} / {sfile} missing or older than the yaml: run `python -m zaps.prepare {yaml}` once "
                                f"(serial, outside srun) before a pooled run")
         T = _CobayaBox(cache, name); T.pool = pool
         def lp_nuisgrad(X, idx, h):                      # per row: log p + fast partials at the cached theory (one worker per row)
@@ -491,11 +491,11 @@ def build(yaml, verbose=True):
         T.lp_profile = lambda X, idx, sc, h, gtol, maxit: pool.map(eval_profile, [(x, list(idx), list(sc), list(h), gtol, maxit) for x in X])
         T.lp_nuisfit = lambda X, idx, sc, h, gtol, maxit: pool.map(eval_nuisfit, [(x, list(idx), list(sc), list(h), gtol, maxit) for x in X])
         def lp_rows(X):
-            if os.environ.get("GFL_TIMING") != "1":
+            if os.environ.get("ZAPS_TIMING") != "1":
                 return pool.map(eval_logp, [x for x in X])
             t = time.time(); res = pool.map(eval_logp_timed, [x for x in X]); w = time.time() - t
             dt = np.array([r[1] for r in res])
-            with open(os.environ.get("GFL_TIMING_OUT", "pool_timing.txt"), "a") as f_:
+            with open(os.environ.get("ZAPS_TIMING_OUT", "pool_timing.txt"), "a") as f_:
                 f_.write(f"{time.time():.3f} {len(X)} {w:.3f} {dt.max():.3f} {dt.mean():.3f}\n")
             return [r[0] for r in res]
     else:
@@ -519,5 +519,5 @@ def build(yaml, verbose=True):
         return y.reshape(sh)
     T.pooled, T.lp_np = True, lp_np
     if verbose:
-        print(f"[gflcamb] {T.name}: d={T.d}", flush=True)
+        print(f"[zaps] {T.name}: d={T.d}", flush=True)
     return T

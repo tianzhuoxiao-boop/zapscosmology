@@ -1,7 +1,7 @@
 # w0wa + Sigma mnu, DESI DR2 BAO (+ Lya FS) + CMB (Planck low-l, CamSpec-lite, ACT-lite, SPT-lite, lensing), CAMB 1.6.7 + CosmoRec.
 # d = 15: 9 CAMB parameters (finite differences) + 6 likelihood nuisances (JAX partials).
 # Validated on 4 Perlmutter CPU nodes: ~12 min, ~16k CAMB calls, posterior matches the DESI cobaya chain.
-# Everything not set here = gflcamb/defaults.yaml.
+# Everything not set here = zaps/defaults.yaml.
 yaml: cobaya.yaml             # paths are relative to this file
 out_dir: runs
 init:

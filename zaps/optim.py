@@ -326,9 +326,9 @@ def calib_steps(ctx, x, M, drop=0.5, say=None):
 
 
 def _trace(ctx, rec):
-    """2026-12-06: every iterate's point, gradient, Hessian, frame and trial ladder -> GFL_INIT_TRACE (pickle, rewritten each record),
+    """2026-12-06: every iterate's point, gradient, Hessian, frame and trial ladder -> ZAPS_INIT_TRACE (pickle, rewritten each record),
     so a stalled run can be diagnosed offline.  Off unless the environment variable names a file."""
-    path = os.environ.get("GFL_INIT_TRACE")
+    path = os.environ.get("ZAPS_INIT_TRACE")
     if not path: return
     path = f"{path}.d{ctx.d}"
     tr = ctx.__dict__.setdefault("_trace", []); tr.append(rec)

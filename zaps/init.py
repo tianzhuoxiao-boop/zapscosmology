@@ -236,7 +236,7 @@ def scan_lines(logp, mean, cov, S, lo, hi, say=print, ts=(0.5, 1, 2, 3, 4, 6), r
 # ====================================================================== nuisance-profile init (2026-12-06)
 @register("trp")
 def init_trp(target, rng, n=64, x0=None, el2o="auto", runs="auto", say=print, inner_gtol=1e-3, inner_maxit=300, **kw):
-    """init_tr on the nuisance PROFILE (gflcamb/profile.py): the trust-region Newton optimises the slow (CAMB) parameters only, each
+    """init_tr on the nuisance PROFILE (zaps/profile.py): the trust-region Newton optimises the slow (CAMB) parameters only, each
     evaluation maximising the fast parameters on its worker at the cached spectra.  Then init_tr on the full target from the
     optimum (one run) for the d-dimensional Laplace / EL2O.  Targets without fast parameters or a profile path: plain init_tr."""
     from .profile import ProfiledTarget

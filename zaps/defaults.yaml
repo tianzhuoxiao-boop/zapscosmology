@@ -1,4 +1,4 @@
-# gflcamb defaults = the recipe validated on CAMB (w0wa+mnu DESI+CMB, 15-D lite and 90-D full CMB).  A run config states only what
+# zaps defaults = the recipe validated on CAMB (w0wa+mnu DESI+CMB, 15-D lite and 90-D full CMB).  A run config states only what
 # differs; --set a.b=v overrides one value.  Options not listed here keep the defaults in the stage modules (DEFAULTS dicts).
 yaml: null                # the cobaya yaml of the posterior (path relative to the run config) -- required
 fast_idx: auto            # parameters with exact partials: auto = every sampled parameter the Boltzmann code does not depend on; [] = none
@@ -6,7 +6,7 @@ out_dir: runs             # relative to the run config
 env: {JAX_PLATFORMS: cpu}
 
 init:
-  method: tr              # gflcamb.init.INITS: tr (noise-aware trust-region Newton + Laplace + EL2O)
+  method: tr              # zaps.init.INITS: tr (noise-aware trust-region Newton + Laplace + EL2O)
   x0: null                # optional start point(s): .npz with x_opt (+ pnames) / .npy / list, e.g. an LCDM best fit; null = the yaml's ref
   dec_tol: 0.5            # PD-repaired Newton-decrement stop (nats): the CAMB FD noise floor (RESULTS 104d); a warm start, not a MAP
   pool: auto              # parallel evaluations per round = MPI pool size; sets the number of lockstep runs
@@ -28,7 +28,7 @@ explore:
   fresh_score: 5
   probe_every: 50         # held-out probe diagnostics in the log
   nsteps: 15000           # budget
-  stop: plateau           # gflcamb.stops.EXPLORE_STOPS
+  stop: plateau           # zaps.stops.EXPLORE_STOPS
   stop_opts: {d2_thr: 0.15, anneal: false, d2_tau_c: 5, tilt_guard: true, width_tol: ens}   # D2 windows = 5 x the paid-log p autocorrelation time (2026-12-02);
                           # anneal off (user 2026-12-03); tilt_guard: no stop while the prequential true-sur error tilts up at the cloud edge (2026-12-04)
   da: true                # 2026-12-04: delayed acceptance on the paid values (0 extra calls) -- stops drift into surrogate holes (tDA, tH pocorosen)
@@ -48,7 +48,7 @@ production:
   max_transitions: 1200
   steps: 10               # trajectory length ~ U{1..2*steps-1}
   refit_every: 10
-  stop: ess_lb            # gflcamb.stops.PRODUCTION_STOPS
+  stop: ess_lb            # zaps.stops.PRODUCTION_STOPS
   stop_opts: {target: 1000}   # effective sample size (lower bound) at which production stops
   L_adapt: chees_split    # trajectory length adapts (ChEES per call)
   sur_pick: 5

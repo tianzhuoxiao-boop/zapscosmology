@@ -1,12 +1,12 @@
 """Driver: init -> explore -> hand-off -> production, in one process.  Each stage writes <out>/<tag>_<stage>.pkl; an existing
 stage file is loaded instead of recomputed (resume / swap a later stage).  The explorer also checkpoints itself.
 
-  python -m gflcamb.run <config.yaml> <tag> [--seed N] [--set explore.k=2 ...] [--only init,explore]
+  python -m zaps.run <config.yaml> <tag> [--seed N] [--set explore.k=2 ...] [--only init,explore]
 
-Config = gflcamb/defaults.yaml merged with the given yaml (nested dicts merge key by key).  `yaml` (the cobaya yaml of the
+Config = zaps/defaults.yaml merged with the given yaml (nested dicts merge key by key).  `yaml` (the cobaya yaml of the
 posterior), `out_dir` and `init.x0` are paths relative to the config file.  Methods are picked by name:
-  init.method -> gflcamb.init.INITS,  explore.stop -> gflcamb.stops.EXPLORE_STOPS,  production.stop -> gflcamb.stops.PRODUCTION_STOPS.
-MPI (under srun): the pool lives in gflcamb.cobaya_target; rank 0 runs this driver, workers never return.
+  init.method -> zaps.init.INITS,  explore.stop -> zaps.stops.EXPLORE_STOPS,  production.stop -> zaps.stops.PRODUCTION_STOPS.
+MPI (under srun): the pool lives in zaps.cobaya_target; rank 0 runs this driver, workers never return.
 Output: <out>/<tag>_draws.npz: positions (n, d) = posterior draws, names = the sampled parameters (column order), status.
 """
 import argparse, json, os, pickle, sys, time

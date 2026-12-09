@@ -1,6 +1,6 @@
 """One-time serial setup for a cobaya yaml (login node, outside srun):
 
-    python -m gflcamb.prepare <cobaya.yaml>
+    python -m zaps.prepare <cobaya.yaml>
 
 builds the cobaya model once (this checks that CAMB and every likelihood load and evaluates the reference point) and writes, next
 to the yaml, <stem>.params.npz (sampled-parameter box / proposal / reference) and <stem>.slow_idx.txt (the parameters the
@@ -12,7 +12,7 @@ import os, sys, time
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    os.environ["GFL_POOL"] = "0"
+    os.environ["ZAPS_POOL"] = "0"
     from .cobaya_target import CobayaModel, write_caches
     yaml = os.path.abspath(sys.argv[1]); t0 = time.time()
     R = CobayaModel(yaml, verbose=True)
