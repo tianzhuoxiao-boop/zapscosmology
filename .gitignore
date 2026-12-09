@@ -1,11 +1,7 @@
-*.npz
-!examples/w0wamnu/start_lcdm_bestfit.npz
-*.npy
+__pycache__/
+*.pyc
+runs/
+*.params.npz
+*.slow_idx.txt
 *.pkl
 *.log
-*.stdout
-__pycache__/
-runs/
-runs_*/
-cosmo_yamls/*
-!cosmo_yamls/.gitkeep

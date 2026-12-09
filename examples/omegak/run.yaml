@@ -1,0 +1,5 @@
+# Omega_k, DESI DR2 BAO (public likelihood) + CMB (Planck low-l, CamSpec-lite, ACT-lite, SPT-lite, lensing), CAMB 2.0 + CosmoRec.
+# d = 13: 7 CAMB parameters + 6 likelihood nuisances.  No start file: the init starts from the yaml's `ref` values (flat LCDM).
+# Everything not set here = gflcamb/defaults.yaml.
+yaml: cobaya.yaml             # paths are relative to this file
+out_dir: runs

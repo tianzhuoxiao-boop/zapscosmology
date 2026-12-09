@@ -100,7 +100,7 @@ likelihood:
   candl_like:
     additional_args: {}
     clear_internal_priors: true
-    data_set_file: /global/common/software/desi/users/adematti/perlmutter/cosmodesiconda/20260321-1.0.0/conda/lib/python3.12/site-packages/spt_candl_data/SPT3G_D1_TnE_v0/SPT3G_D1_TnE_index.yaml
+    data_set_file: spt_candl_data.SPT3G_D1_TnE      # resolved by candl from the installed spt_candl_data package
     external: !!python/name:candl.interface.CandlCobayaLikelihood ''
     variant: lite
     feedback: true

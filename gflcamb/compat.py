@@ -1,6 +1,4 @@
-"""Compatibility shims (no numerical change), imported before any cobaya model is built (master and every worker).
-
-2026-10-28: candl 2.2.0's GaussianPrior passes a Python list central value to
+"""2026-10-28 compatibility shim (no numerical change): candl 2.2.0's GaussianPrior passes a Python list central value to
 jnp.atleast_1d, which jax 0.10 rejects (TypeError) -- the full SPT-3G D1 TnE likelihood's 9-mode beam prior hits it.
 Convert list/tuple arguments to numpy arrays before the original constructor runs.  Imported by real_target before any
 cobaya model is built (master and every pool worker)."""

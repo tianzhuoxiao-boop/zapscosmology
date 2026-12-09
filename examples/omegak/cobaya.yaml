@@ -1,0 +1,265 @@
+# Omega_k, DESI DR2 BAO (public) + CMB (Planck low-l, CamSpec-lite, ACT-lite, SPT-lite, lensing).  CAMB 2.0 with CosmoRec.
+theory:
+  camb:
+    extra_args:
+      bbn_predictor: PArthENoPE_880.2_standard.dat
+      halofit_version: mead2020
+      num_massive_neutrinos: 3
+      theta_H0_range:
+      - 20
+      - 100
+      AccuracyBoost: 1
+      lAccuracyBoost: 1.2
+      lSampleBoost: 1
+      nonlinear: true
+      kmax: 10
+      k_per_logint: 130
+      lens_potential_accuracy: 4
+      lmax: 9500
+      recombination_model: CosmoRec
+      DoLateRadTruncation: true
+      min_l_logl_sampling: 6000
+      lens_output_margin: 2050
+likelihood:
+  bao.desi_dr2.desi_bao_all: null
+  planck_2018_lowl.EE_sroll2: null
+  planck_2018_lowl.TT: null
+  camspec_npipe_lite:
+    ell_cuts:
+      TT:
+      - 30
+      - 1500
+      TE:
+      - 30
+      - 1000
+      EE:
+      - 30
+      - 600
+    params:
+      A_planck:
+        prior:
+          dist: norm
+          loc: 1.0
+          scale: 0.0025
+        ref:
+          dist: norm
+          loc: 1.0
+          scale: 0.1
+        latex: A_{\rm planck}
+        proposal: 0.003
+      calTE:
+        prior:
+          dist: norm
+          loc: 1.0
+          scale: 0.01
+        ref:
+          dist: norm
+          loc: 1.0
+          scale: 0.01
+        proposal: 0.01
+        latex: c_{TE}
+      calEE:
+        prior:
+          dist: norm
+          loc: 1.0
+          scale: 0.01
+        ref:
+          dist: norm
+          loc: 1.0
+          scale: 0.01
+        proposal: 0.01
+        latex: c_{EE}
+  act_dr6_cmbonly.ACTDR6CMBonly:
+    lmax_theory: 6500
+    ell_cuts:
+      TT:
+      - 1500
+      - 6500
+      TE:
+      - 1000
+      - 6500
+      EE:
+      - 600
+      - 6500
+    params:
+      A_act:
+        value: 'lambda A_planck: A_planck'
+        latex: A_{\rm ACT}
+      P_act:
+        prior:
+          max: 1.1
+          min: 0.9
+        ref:
+          dist: norm
+          loc: 1.0
+          scale: 0.01
+        proposal: 0.01
+        latex: p_{\rm ACT}
+  candl_like:
+    additional_args: {}
+    clear_internal_priors: true
+    data_set_file: spt_candl_data.SPT3G_D1_TnE      # resolved by candl from the installed spt_candl_data package
+    external: !!python/name:candl.interface.CandlCobayaLikelihood ''
+    variant: lite
+    feedback: true
+    wrapper: null
+    params:
+      Tcal:
+        latex: T_{\rm cal}
+        prior:
+          dist: norm
+          loc: 1.0
+          scale: 0.0036
+        ref:
+          dist: norm
+          loc: 1.0
+          scale: 5.0e-05
+        proposal: 5.0e-05
+      Ecal:
+        latex: E_{\rm cal}
+        prior:
+          max: 1.2
+          min: 0.8
+        ref: 1.0
+  act_dr6_spt_lenslike.ACTDR6LensLike:
+    lens_only: false
+    stop_at_error: true
+    variant: actplanckspt3g_baseline
+    lmax: 4000
+    version: v1.2
+params:
+  logA:
+    prior:
+      min: 1.61
+      max: 3.91
+    ref:
+      dist: norm
+      loc: 3.036
+      scale: 0.001
+    proposal: 0.001
+    latex: \ln(10^{10} A_\mathrm{s})
+    drop: true
+  As:
+    value: 'lambda logA: 1e-10*np.exp(logA)'
+    latex: A_\mathrm{s}
+  ns:
+    prior:
+      min: 0.8
+      max: 1.2
+    ref:
+      dist: norm
+      loc: 0.9649
+      scale: 0.004
+    proposal: 0.002
+    latex: n_\mathrm{s}
+  theta_MC_100:
+    prior:
+      min: 0.5
+      max: 10.0
+    ref:
+      dist: norm
+      loc: 1.04109
+      scale: 0.0004
+    proposal: 0.0002
+    latex: 100\theta_\mathrm{MC}
+    drop: true
+    renames: theta
+  cosmomc_theta:
+    value: 'lambda theta_MC_100: 1.e-2*theta_MC_100'
+    derived: false
+  H0:
+    latex: H_0
+  ombh2:
+    prior:
+      min: 0.005
+      max: 0.1
+    ref:
+      dist: norm
+      loc: 0.02237
+      scale: 0.0001
+    proposal: 0.0001
+    latex: \Omega_\mathrm{b} h^2
+  omch2:
+    prior:
+      min: 0.001
+      max: 0.99
+    ref:
+      dist: norm
+      loc: 0.12
+      scale: 0.001
+    proposal: 0.0005
+    latex: \Omega_\mathrm{c} h^2
+  tau:
+    prior:
+      min: 0.01
+      max: 0.8
+    ref:
+      dist: norm
+      loc: 0.0544
+      scale: 0.006
+    proposal: 0.003
+    latex: \tau_\mathrm{reio}
+  omk:
+    prior:
+      min: -0.3
+      max: 0.3
+    ref:
+      dist: norm
+      loc: 0.0
+      scale: 0.01
+    proposal: 0.01
+    latex: \Omega_\mathrm{k}
+  mnu:
+    latex: \sum m_\nu
+    value: 0.06
+  nnu:
+    latex: N_\mathrm{eff}
+    value: 3.044
+  w:
+    value: -1
+    latex: w_{0}
+  wa:
+    value: 0
+    latex: w_{a}
+  omegam:
+    latex: \Omega_\mathrm{m}
+  omegamh2:
+    derived: 'lambda omegam, H0: omegam*(H0/100)**2'
+    latex: \Omega_\mathrm{m} h^2
+  omegal:
+    latex: \Omega_\Lambda
+  zrei:
+    latex: z_\mathrm{reio}
+  YHe:
+    latex: Y_\mathrm{P}
+  Y_p:
+    latex: Y_P^\mathrm{BBN}
+  DHBBN:
+    derived: 'lambda DH: 10**5*DH'
+    latex: 10^5 \mathrm{D}/\mathrm{H}
+  sigma8:
+    latex: \sigma_8
+  s8h5:
+    derived: 'lambda sigma8, H0: sigma8*(H0*1e-2)**(-0.5)'
+    latex: \sigma_8/h^{0.5}
+  s8omegamp5:
+    derived: 'lambda sigma8, omegam: sigma8*omegam**0.5'
+    latex: \sigma_8 \Omega_\mathrm{m}^{0.5}
+  s8omegamp25:
+    derived: 'lambda sigma8, omegam: sigma8*omegam**0.25'
+    latex: \sigma_8 \Omega_\mathrm{m}^{0.25}
+  A:
+    derived: 'lambda As: 1e9*As'
+    latex: 10^9 A_\mathrm{s}
+  clamp:
+    derived: 'lambda As, tau: 1e9*As*np.exp(-2*tau)'
+    latex: 10^9 A_\mathrm{s} e^{-2\tau}
+  age:
+    latex: \mathrm{Age}/\mathrm{Gyr}
+  rdrag:
+    latex: r_\mathrm{d}
+  zdrag:
+    latex: z_\mathrm{d}
+  H0rdrag:
+    derived: 'lambda H0, rdrag: H0 * rdrag'
+    latex: H_0 r_\mathrm{d}

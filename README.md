@@ -1,48 +1,145 @@
-# gflcamb: gradient-free LAPS
+# gflcamb: gradient-free LAPS for cobaya posteriors
 
-Gradient-free LAPS for cosmology posteriors given as a cobaya yaml (CAMB + likelihoods), on an MPI pool of CPU workers.
-No gradients of the theory code are needed: a Newton/EL2O init, sparse finite-difference LAPS exploration with a
-quadratic+MLP surrogate, then endpoint Metropolis-Hastings production (every accepted point is an exact CAMB evaluation).
+A fast sampler for cosmological posteriors defined by a [cobaya](https://cobaya.readthedocs.io) yaml (CAMB + likelihoods).
+It needs no gradients of the Boltzmann code and runs on an MPI pool of CPU workers. Typical cost on 4 Perlmutter CPU nodes:
+10-15 minutes and ~15k CAMB calls for a DESI + CMB posterior, instead of hours of MCMC.
 
 ```
-cobaya yaml -> [init] Newton + EL2O -> [explore] sparse-FD LAPS -> [handoff] band -> [production] endpoint MH -> samples
+cobaya yaml ─> init ─> explore ─> hand-off ─> production ─> posterior draws
 ```
 
-`python -m gflcamb.pipeline <run.yaml> <tag>` runs all four stages in one allocation; it drives the stage scripts in this
-directory (`pipeline.py`, `sparsefd_mclmc.py`, `make_rows_inputs.py`, `run_real.py`). Every setting and its validated value
-is in `gflcamb/defaults.yaml` (gflcamb) and `configs/defaults.yaml` (stage scripts); a run yaml states only what differs.
+| stage | what it does |
+|---|---|
+| **init** | noise-aware trust-region Newton to the best fit, Laplace approximation, EL2O Gaussian fit |
+| **explore** | LAPS (ensemble microcanonical dynamics) on a surrogate of log p (quadratic + MLP residual) trained on sparse finite differences of the true posterior |
+| **hand-off** | selects the converged part of the exploration as training set and start ensemble |
+| **production** | Metropolis-Hastings with surrogate trajectories: every accepted point is an exact cobaya evaluation, so the draws target the exact posterior |
 
-## Requirements (full install: SETUP.md)
+Parameters are split automatically into **slow** ones (inputs of CAMB: finite differences) and **fast** ones (likelihood
+nuisances: exact gradients from the JAX likelihoods in `gflcamb/jaxlikes`, at no extra CAMB call).
 
-- Python env with cobaya (+ the likelihoods in your yaml), numpy, scipy, jax (CPU is enough), blackjax, optax, pocomc, mpi4py.
-- CAMB 1.6.7 built with CosmoRec (the validated build); the example yaml uses `path: global`, so put it on `PYTHONPATH`.
-- A clone of [jaxlikes](https://github.com/tianzhuoxiao-boop/jaxlikes) (JAX nuisance-parameter gradients of the CMB likelihoods).
+## Install
 
 ```bash
-export GFL_PYTHON=/path/to/env/bin/python
-export CAMB_PATH=/path/to/CAMB-1.6.7-cosmorec            # dir that contains camb/
-export COBAYA_PACKAGES_PATH=/path/to/cobaya-packages
-export GFLCAMB_JAXLIKES=/path/to/jaxlikes
+git clone https://github.com/tianzhuoxiao-boop/gflcamb.git
 ```
 
-## Run the example (w0wa + Sigma mnu, DESI DR2 BAO + Lya FS + DES-Dovekie + CMB)
+No build step: the launch script puts the clone on `PYTHONPATH`. You need a Python environment with cobaya, the likelihoods
+of your yaml, JAX and MPI, plus CAMB — see [SETUP.md](SETUP.md).
+
+## Quick start (Perlmutter)
 
 ```bash
 cd gflcamb
-# login node: check the commands each stage will run
-$GFL_PYTHON -m gflcamb.pipeline examples/w0wamnu/run.yaml w0wamnu_s1 --dry-run
-# 4 CPU nodes, ~25-30 min: the whole pipeline (it launches each stage with srun itself)
-salloc -N 4 -C cpu -q interactive -t 00:45:00 -A <account> \
-  bash -c "cd $PWD && $GFL_PYTHON -m gflcamb.pipeline examples/w0wamnu/run.yaml w0wamnu_s1"
+export GFL_PYTHON=/path/to/env/bin/python          # the environment's python
+export CAMB_PATH=/path/to/CAMB                      # directory that contains camb/ (omit if CAMB is installed in the env)
+
+# 1. once per yaml, on a login node (~1 min): checks that the model loads, writes the parameter caches next to the yaml
+PYTHONPATH=$CAMB_PATH:$PWD $GFL_PYTHON -m gflcamb.prepare examples/omegak/cobaya.yaml
+
+# 2. run on 4 CPU nodes
+salloc -N 4 -C cpu -q interactive -t 00:30:00 -A <account>
+scripts/launch_perlmutter.sh examples/omegak/run.yaml omk1
 ```
 
-Output: `examples/w0wamnu/runs/w0wamnu_s1_s1.npz`, key `positions` = the posterior samples (columns in the order of the
-yaml's sampled params, `pnames`). Rerunning the same command resumes (finished stages are skipped); `--only init` stops
-after one stage; `--set production.ess_target=2000` overrides one value.
+The launcher prints a one-line summary per stage when it finishes; follow a run with
+`tail -f examples/omegak/runs/omk1.log`.
 
-For your own posterior: copy `examples/w0wamnu/run.yaml`, point `yaml:` at your cobaya yaml (`x0:` is an optional start
-point, e.g. a best fit). The first run writes `cosmo_yamls/<stem>.params.npz` (the prior box); delete it if you change
-the yaml's params block.
+Output: `examples/omegak/runs/omk1_draws.npz`
 
-Code comments that cite `LESSONS n`, `RESULTS.md sec. n`, `RESEARCH_PROGRAM` or `runs_*/` scripts point to the research
-notebook this code was distilled from; it is not part of this repo and is not needed to run anything.
+```python
+import numpy as np
+z = np.load("examples/omegak/runs/omk1_draws.npz")
+draws, names = z["positions"], list(z["names"])     # (n, d) equally weighted posterior draws; column names
+print(str(z["status"]))                              # "converged" when the ESS target was reached
+```
+
+For plots, `getdist.MCSamples(samples=draws, names=names)` works directly.
+
+## Examples
+
+| example | model and data | d | CAMB | 4 nodes |
+|---|---|---|---|---|
+| `examples/omegak` | ΛCDM + Ω_k; DESI DR2 BAO (public) + CMB (Planck low-ℓ, CamSpec-lite, ACT DR6-lite, SPT-3G D1-lite, CMB lensing) | 13 | 2.0 | ~15 min |
+| `examples/w0wamnu` | w0wa + Σm_ν; DESI DR2 BAO + Lyα + the same CMB | 15 | 1.6.7 | ~12 min, ~16k calls |
+
+Each directory holds the cobaya yaml (`cobaya.yaml`) and the run config (`run.yaml`). `w0wamnu` reads the DESI Lyα BAO
+likelihood from the DESI collaboration disk at NERSC (DESI members only); `omegak` uses public likelihoods only.
+Both use `recombination_model: CosmoRec`, so CAMB must be built with CosmoRec (`setup/build_camb_cosmorec.sh`);
+`omegak` is set up for CAMB 2.0, which evaluates faster.
+
+## Your own posterior
+
+1. Write the cobaya yaml as you would for `cobaya-run` (the `sampler` block is ignored). Sampled parameters need a uniform
+   (`min`/`max`) or Gaussian (`dist: norm`) prior. Good `ref` values (or a start point) matter: the init is a local optimiser.
+2. Write a run config next to it — two lines are enough:
+   ```yaml
+   yaml: my_model.yaml        # paths are relative to the run config
+   out_dir: runs
+   ```
+   Optional: `init: {x0: start.npz}` with a start point, e.g. the ΛCDM best fit (`.npz` with `x_opt` and `pnames`, a `.npy`,
+   or a list). Everything else defaults to `gflcamb/defaults.yaml`, the settings the examples were validated with.
+3. `python -m gflcamb.prepare my_model.yaml` on a login node, then `scripts/launch_perlmutter.sh my_run.yaml <tag>` in an
+   allocation.
+
+Useful options of `gflcamb.run` (the launcher passes them through):
+
+| option | effect |
+|---|---|
+| `--seed N` | random seed (default 1) |
+| `--set production.stop_opts.target=2000` | override any config value, here the effective sample size (default 1000) |
+| `--only init` / `--only init,explore` | run only some stages |
+
+**Resuming.** Each stage writes `<out_dir>/<tag>_<stage>.pkl`, and an existing stage file is loaded instead of recomputed.
+Rerunning the same command after a timeout continues where it stopped (exploration checkpoints itself every 10 minutes;
+production keeps `<tag>_draws_partial.npz`). Use a new tag for a new run.
+
+## Parallelisation
+
+The cost is the Boltzmann code, so the unit of parallelism is one **worker = one cobaya model with its own CAMB**.
+Rank 0 is the driver (sampler dynamics and surrogate fits); every other MPI rank is a worker, and each stage sends one
+batch ("wave") of points to all workers at once.
+
+- **Size the pool, not the chains.** The number of exploration chains (workers / 2) and production chains (= workers) is
+  derived from the pool, so every wave fills every worker. More nodes means more chains per wave, not faster single
+  evaluations. 4 nodes (240 workers) is the validated size.
+- **Threads per worker.** CAMB scales poorly beyond ~4 threads, so `launch_perlmutter.sh` gives every worker 2 physical
+  cores (4 hardware threads, `OMP_NUM_THREADS=4`): 64 workers on a 128-core node. The first node runs the driver on 32
+  cores plus 48 workers.
+- **Driver.** Surrogate fits run on the driver in a background thread while the workers evaluate, so they cost little wall
+  time on CPU. A GPU is not needed.
+- **Other clusters.** Any launcher works as long as it starts `python -m gflcamb.run <run.yaml> <tag>` on all ranks
+  under Slurm `srun` (the pool size is read from `SLURM_NTASKS`), with `OMP_NUM_THREADS` set and ranks pinned to disjoint
+  cores, e.g. `srun -n 256 -c 4 --cpu-bind=cores python -m gflcamb.run run.yaml tag`. Without `srun` the same command
+  runs serially in one process, which is only useful for checks.
+
+## Checking a result
+
+- `<tag>.log` ends with `production converged` when the effective-sample-size target was met; `SLOWMIX` flags slow
+  mixing (treat the draws with care and rerun with a larger ESS target).
+- The production stage is exact for any surrogate, so a poor surrogate costs acceptance, not correctness. The log
+  reports the acceptance rate and the integrated autocorrelation time.
+- Independent seeds (`--seed 2`, new tag) should agree within their Monte Carlo error.
+
+## Layout
+
+```
+gflcamb/            the package: run.py (driver), init/optim/el2o, explore, handoff, production, stops, surrogate, dynamics
+  cobaya_target.py  cobaya model per MPI rank, pool, nuisance gradients
+  jaxlikes/         JAX ports of the CMB likelihoods
+  defaults.yaml     every setting and its validated value
+examples/           cobaya yamls + run configs
+scripts/            Perlmutter launcher and CPU pinning
+setup/              CAMB + CosmoRec build script
+```
+
+The JAX likelihoods cover Planck CamSpec NPIPE (full TTTEEE and lite), ACT DR6 (MFLike and lite) and the plik-lite ACT
+cut; SPT-3G (candl) is differentiated directly. Nuisance parameters of any other likelihood get finite-difference
+gradients at the cached CAMB result, which are still cheap.
+
+Some code comments cite experiment names and section numbers of the research notes this code was distilled from; they
+are not needed to use the package.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

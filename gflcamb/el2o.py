@@ -1,4 +1,4 @@
-"""EL2O Gaussian fit (verbatim from gradfree_laps/gfl/el2o.py, validated on CAMB in jobs 61215114 / 61215598) (port of el2o2.el2o_fit2 on its validated settings: IS-weighted reuse of the last 8 iterations, noise-aware
+"""EL2O Gaussian fit (port of el2o2.el2o_fit2 on its validated settings: IS-weighted reuse of the last 8 iterations, noise-aware
 curvature sig 3, absolute trust region at 0.1 nat misfit, ELBO guard, in-box truncated sampling; RESULTS sec. 113 / 162).
 
 Changed: when to stop and what to return.  Every iteration draws fresh points from the current q_t, so mean(log p - log q_t) over
@@ -46,6 +46,22 @@ def el2o(lp, mu, L, lo, hi, rng, n_mult=1.5, round_size=1, max_iter=50, reuse_la
         ok_new = np.isfinite(y); fr = ok_new.mean()
         r_ = y[ok_new] - (_logq(X[ok_new], mu, L) - logZ)
         el, se = (float(r_.mean()), float(r_.std() / np.sqrt(len(r_)))) if fr > 0.95 else (-np.inf, np.inf)
+        inb = float(np.exp(logZ)); inb0 = inb if it == 0 else inb0
+        if it > 0 and inb < revert_frac * inb0:
+            # 2026-12-03: an iterate whose Gaussian is mostly OUTSIDE the support, relative to the Laplace start's own in-box
+            #   fraction, is not eligible (tR2_poco_s1: noisy held-out ELBOs picked iteration 1 at in-box fraction .007 -> a
+            #   box-wide start; explore never recovered).  Revert to the best and tighten the trust region, as for non-finite draws.
+            hist.append(dict(it=it, elbo=el, se=se, inbox=fr, inbox_q=inb, rejected="inbox"))
+            say(f"  EL2O: iteration {it} rejected (in-box fraction {inb:.3g} < {revert_frac:g} x Laplace {inb0:.3g}); reverting")
+            mu, L = best[2].copy(), best[3].copy(); cap *= 0.5; A_LO, A_HI = np.sqrt(A_LO), np.sqrt(A_HI)
+            distrust, repeat = True, True
+            # 2026-12-07: a rejected update IS a failed attempt to beat the best, so it counts toward the plateau stop.  Before, a
+            #   reject reset nothing and the re-measurement after it was exempt, so reject -> re-measure -> reject cycled to
+            #   max_iter: HSC Y3 (hsc1) 50 iterations, 12,481 calls, 4.1 min for an ELBO gain inside its own error.
+            since += 1
+            if since >= 3:
+                status = "plateau"; break
+            continue
         improved = best is None or el > best[0] + 2 * np.sqrt(se ** 2 + best[1] ** 2)
         if best is None or el > best[0]:
             best = (el, se, mu.copy(), L.copy(), it)
