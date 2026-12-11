@@ -118,6 +118,46 @@ hard ones (the price of covering them). A production run that reaches its effect
 drift test is the sign that this option was needed. The stop options of a resumed exploration are taken from the current
 run file, so the option can be switched on when resuming from a checkpoint.
 
+## desilike posteriors (full-shape analyses, exact theory)
+
+**Purpose.** `zaps/desilike_target.py` lets ZAPS sample a posterior defined with [desilike](https://github.com/cosmodesi/desilike)
+(version 2.0 or later, the JAX version) instead of a cobaya yaml. It is meant for analyses whose theory is a Boltzmann code
+followed by a perturbation-theory model, such as galaxy power spectrum and bispectrum fits, when you want to run the
+**exact theory without training an emulator**: a new model, a new parameter range or changed priors.
+
+**How it works.**
+- The log posterior is desilike's own, evaluated on the MPI workers. Analytically marginalised parameters stay marginalised.
+- The parameters the Boltzmann code depends on are the slow ones. For all others (biases, counterterms, stochastic terms)
+  the partial derivatives come from JAX autodiff at the cached Boltzmann solution, so a value and its nuisance gradient cost
+  one Boltzmann call. No derivative is ever requested from the Boltzmann code.
+- Init, exploration and production are the same as for cobaya targets.
+
+**Use.** Copy `examples/desilike/`, put your analysis in `build_posterior.py` (`get_posterior()` returns the desilike
+posterior, built with the exact theory), then:
+
+```bash
+python -m zaps.prepare examples/desilike/target.yaml          # once, serial: builds the posterior, writes the parameter caches
+srun ... python -m zaps.run examples/desilike/run.yaml tag    # same launcher as for cobaya targets
+```
+
+**Notes from running it.**
+- *Apply the patch.* `patches/desilike-2.0.0-fast-param-jvp.patch` (one file, `desilike/base.py`; apply with `patch -p1` in
+  a copy of the installed package and put the copy first on `PYTHONPATH`). Without it the adapter is correct, but tracing
+  the nuisance gradient re-traces the theory once per finite-difference stencil point of the Boltzmann parameters, which
+  took more than ten minutes per worker on a six-tracer power spectrum + bispectrum posterior. With it, the workers of a
+  five-tracer power spectrum posterior build and compile in about two minutes.
+- *Memory.* A worker needs several GB (theory tables plus the compiled graph). On Perlmutter CPU nodes we ran 25 workers per
+  node with 5 cores each (`OMP_NUM_THREADS=10`), about 6 GB per worker; denser packing is untested.
+- *Box.* Give `box:` in the target file a cosmology range in which the Boltzmann code is known to return; the sampler never
+  evaluates outside it.
+- *Marginalised parameters.* Their posteriors can be reconstructed exactly afterwards: they are Gaussian given the sampled
+  parameters, so one conditional draw per chain draw is enough. This is not part of the package yet.
+
+**Tested on** DESI DR2 full-shape posteriors with CLASS + folpsEFT and no emulator, on 4 Perlmutter CPU nodes (95 workers,
+about 3 s per evaluation): 25 to 35 sampled parameters converged in 23 to 31 minutes end to end. The directory
+`examples/desilike/` is a template, not a runnable example: the data and likelihood definitions of those analyses are not
+part of this repository.
+
 ## Many nuisance parameters: fit them first
 
 With tens of nuisance parameters (foregrounds, calibrations, bandpass shifts) a start point that only knows the
@@ -174,9 +214,11 @@ batch ("wave") of points to all workers at once.
 ```
 zaps/            the package: run.py (driver), init/optim/el2o, explore, handoff, production, stops, surrogate, dynamics
   cobaya_target.py  cobaya model per MPI rank, pool, nuisance gradients
+  desilike_target.py  the same for a desilike posterior (autodiff nuisance gradients)
   jaxlikes/         JAX ports of the CMB likelihoods
   defaults.yaml     every setting and its validated value
-examples/           cobaya yamls + run configs
+examples/           cobaya yamls + run configs; desilike/ is a template for desilike posteriors
+patches/            patch for desilike 2.0.0 (fast tracing of nuisance gradients)
 scripts/            Perlmutter launcher and CPU pinning
 setup/              CAMB + CosmoRec build script
 ```

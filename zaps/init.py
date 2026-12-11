@@ -69,7 +69,7 @@ def load_x0(x0, target):
 
 
 @register("tr")
-def init_tr(target, rng, n=64, dec_tol=0.5, pool="auto", runs="auto", x0=None, el2o="auto", n_mult=1.5, max_it=60, select="logp", stop="dec", fast_fit=False, line_scan=False, step_calib=True, halt_trailing=True, say=print, **_):
+def init_tr(target, rng, n=64, dec_tol=0.5, pool="auto", runs="auto", x0=None, el2o="auto", n_mult=1.5, max_it=60, select="logp", stop="dec", fast_fit=False, line_scan=False, step_calib=True, halt_trailing=True, ckpt=None, say=print, **_):
     """2026-11-12 simplified for wall time on the MPI pool:
       starts   K = min(4, max(2, pool // Hessian batch)) runs (or `runs`): the user's x0 points first, then ref/prior draws.
       probe    ONE round at the best start (optim.probe_steps): noise eps and axis scales; then ONE round of full Hessians at candidate
@@ -170,6 +170,10 @@ def init_tr(target, rng, n=64, dec_tol=0.5, pool="auto", runs="auto", x0=None, e
                 n_unres=nun, map_calls=target.calls - c0, map_rounds=target.rounds - r0, map_waves=target.waves - w0)
     if line_scan:                                       # 2026-12-06: finite-scale check of the Laplace along the slow principal axes
         mean, cov, ls_ = scan_lines(target.logp, mean, cov, S, lo, hi, say=say); info["line_scan"] = ls_
+    if ckpt:                                             # the Newton result, before the Gaussian fit that can be long or fail
+        import pickle
+        with open(ckpt, "wb") as fh: pickle.dump(dict(mode=best["x"], f=best["f"], mean=mean, cov=cov, Az=Az, M=M, runs=[dict(x=r["x"], f=r["f"], status=r["status"]) for r in runs_]), fh)
+        say(f"  Newton result saved to {ckpt}")
     if use:
         E = el2o_fit(target.logp, mean, np.linalg.cholesky(cov), lo, hi, np.random.default_rng(int(rng.integers(1 << 30))),
                      n_mult=n_mult, round_size=Pn, say=say)

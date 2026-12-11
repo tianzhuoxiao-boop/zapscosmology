@@ -1,0 +1,13 @@
+# ZAPS on a desilike posterior.  Everything not set here = zaps/defaults.yaml.
+yaml: target.yaml             # the desilike target file (paths are relative to this file)
+out_dir: runs
+init:
+  fast_fit: true              # fit the non-cosmological parameters at the start cosmology first (autodiff gradients, 1 Boltzmann call)
+  el2o: false                 # start from the Newton + Laplace result
+  runs: 1                     # warm start only, from the parameters' reference values
+explore:
+  nchains: 95                 # = number of workers: 2 full waves per measurement
+  # for strongly non-Gaussian nuisance directions (README, "Strongly non-Gaussian posteriors"):
+  # stop_opts: {d2_thr: 0.15, anneal: false, d2_tau_c: 5, tilt_guard: true, width_tol: ens, axis_check: true, axis_win: tau_x}
+production:
+  n: 190

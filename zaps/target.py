@@ -30,8 +30,13 @@ def parse_idx(s, d):
 
 class Target:
     def __init__(self, yaml, fast_idx="auto", fd_h=0.01):
-        from .cobaya_target import build, cache_files
+        from .cobaya_target import cache_files
+        from .desilike_target import is_desilike
         self.yaml = os.path.abspath(yaml)
+        if is_desilike(self.yaml):                 # a desilike target file instead of a cobaya yaml
+            from .desilike_target import build
+        else:
+            from .cobaya_target import build
         self.T = build(self.yaml, verbose=False)
         T = self.T
         self.name = T.name

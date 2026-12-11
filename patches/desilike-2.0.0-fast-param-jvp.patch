@@ -1,0 +1,46 @@
+--- a/desilike/base.py	2026-12-10 20:11:29.336631609 -0800
++++ b/desilike/base.py	2026-12-10 20:11:29.440631285 -0800
+@@ -1635,12 +1635,34 @@
+             return _run_graph(params)
+ 
+     def call_fn(fd_params_tuple, jax_params_tuple):
++        # DESILIKE_NO_FD_TANGENTS=1: the caller never differentiates with respect to finite-difference (Boltzmann) parameters.
++        # Their tangents are then cut here, so the rule below sees symbolic zeros and skips the stencils.  Without this, an
++        # outer jvp hands them materialised all-zero tangents and every stencil point re-traces the full theory.
++        if os.environ.get('DESILIKE_NO_FD_TANGENTS') == '1':
++            fd_params_tuple = jax.tree_util.tree_map(jax.lax.stop_gradient, fd_params_tuple)
+         return call_fn_in_context(current_constraints(), fd_params_tuple, jax_params_tuple)
+ 
+     def call_fn_jvp(constraint_settings, primals, tangents):
+         with (use_constraints(constraint_settings) if constraint_settings is not None else contextlib.nullcontext()):
+             fd_p, jax_p = primals
+             vfd, vjax = tangents
++            # Single pass: when only JAX parameters are differentiated, one jvp of the graph gives the primal and the tangent
++            # together.  The usual rule evaluates the graph for the primal and again inside the jvp; with nested graphs the
++            # trace then grows as 2^depth.  External (callback) nodes take stop_gradient inputs, so their tangent is zero.
++            if (os.environ.get('DESILIKE_SINGLE_PASS_JVP', '1') == '1' and jax_names
++                    and all(isinstance(v, SymbolicZero) for v in vfd) and any(not isinstance(v, SymbolicZero) for v in vjax)):
++                # Only the parameters that carry a tangent go through jvp; the others stay constants, so that a nested graph
++                # sees a symbolic zero for them and does not run its finite-difference stencil on an identically zero tangent.
++                act = [j for j in range(len(jax_p)) if not isinstance(vjax[j], SymbolicZero)]
++
++                def _jax_all(jp_act):
++                    jp = list(jax_p)
++                    for j, v in zip(act, jp_act):
++                        jp[j] = v
++                    return _run_graph({**dict(zip(fd_names, fd_p)), **dict(zip(jax_names, jp))})
++                (primal_val, primal_derived, primal_ext), (jax_tv, jax_tv_derived, _) = jax.jvp(
++                    _jax_all, (tuple(jax_p[j] for j in act),), (tuple(vjax[j] for j in act),))
++                return (primal_val, primal_derived, primal_ext), (jax_tv, jax_tv_derived, tuple(SymbolicZero.from_primal_value(e) for e in primal_ext))
+ 
+             primal_val, primal_derived, primal_ext = call_fn_in_context(constraint_settings, fd_p, jax_p)
+ 
+@@ -1713,7 +1735,7 @@
+                 tangent_val = jax.tree_util.tree_map(lambda a, b: a + b, tangent_val, jax_tv)
+                 tangent_derived = jax.tree_util.tree_map(lambda a, b: a + b, tangent_derived, jax_tv_derived)
+ 
+-            tangent_out = (tangent_val, tangent_derived, tuple(jnp.zeros_like(e) for e in primal_ext))
++            tangent_out = (tangent_val, tangent_derived, tuple(SymbolicZero.from_primal_value(e) for e in primal_ext))
+             return (primal_val, primal_derived, primal_ext), tangent_out
+ 
+     call_fn_in_context.defjvp(call_fn_jvp, symbolic_zeros=True)

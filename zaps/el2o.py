@@ -98,6 +98,8 @@ def el2o(lp, mu, L, lo, hi, rng, n_mult=1.5, round_size=1, max_iter=50, reuse_la
         if capped: step *= cap / sn
         kl = 0.5 * (np.sum(1 / a_fix) + step @ step - d + np.sum(np.log(a_fix)))
         hist[-1].update(kl=float(kl), rmse=rmse, capped=bool(capped), n_unres=int(unres.sum()), n_neg=int(neg.sum()))
+        say(f"  EL2O it {it}: {calls} calls, ELBO {hist[-1].get('elbo', float('nan')):.3f}, fit rmse {rmse:.3g} nats, KL step {kl:.3g}, "
+            f"{int(neg.sum())} negative / {int(unres.sum())} unresolved curvatures, in-box {inb:.3g}" + (", step capped" if capped else ""))
         mu = mu + L @ step; L = np.linalg.cholesky(L @ Ainv @ L.T + 1e-12 * np.eye(d))
         if kl < se and not neg.any() and not capped:
             status = "conv"; break

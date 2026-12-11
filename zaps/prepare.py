@@ -13,9 +13,14 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     os.environ["ZAPS_POOL"] = "0"
-    from .cobaya_target import CobayaModel, write_caches
     yaml = os.path.abspath(sys.argv[1]); t0 = time.time()
-    R = CobayaModel(yaml, verbose=True)
+    from .desilike_target import is_desilike
+    if is_desilike(yaml):
+        from .desilike_target import DesilikeModel, write_caches
+        R = DesilikeModel(yaml, verbose=True)
+    else:
+        from .cobaya_target import CobayaModel, write_caches
+        R = CobayaModel(yaml, verbose=True)
     lp = R.logpost(R.ref_loc); t1 = time.time(); R.logpost(R.ref_loc + 1e-3 * R.ref_scale); t2 = time.time()
     cache, sfile = write_caches(R, yaml); slow = R.slow_idx()
     print(f"log posterior at the reference point: {lp:.4f}   (model built in {t1 - t0:.0f} s, one evaluation {t2 - t1:.1f} s)")

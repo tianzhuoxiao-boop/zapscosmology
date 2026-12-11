@@ -1,0 +1,6 @@
+# A desilike posterior as a ZAPS target (use this file where the other examples use cobaya.yaml).
+desilike:
+  builder: build_posterior.py     # python file next to this one; must define get_posterior()
+  # slow: [h, omega_b, omega_cdm, logA, n_s]     # parameters the Boltzmann code depends on (default: standard cosmology names)
+  # Optional narrower box.  Use it to keep the Boltzmann code away from cosmologies where it fails or is killed:
+  box: {h: [0.55, 0.90], omega_b: [0.015, 0.030], omega_cdm: [0.06, 0.20], logA: [2.0, 3.7], n_s: [0.70, 1.20]}
