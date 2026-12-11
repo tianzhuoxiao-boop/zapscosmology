@@ -15,6 +15,8 @@ full diff. Dates are when the change was pushed.
   2.75 s per call per chain). The desilike template no longer has to set it by hand.
 - **Unknown stage options are an error at start-up.** `production: n: ...` in the two desilike example configs never did
   anything: production chains are `handoff.n`, by default the worker pool, which is what the validated runs used. Removed.
+- The final `MIX-CHECK` uses the stop rule's autocorrelation time. Before, it was skipped (never `SLOWMIX`) whenever
+  production kept fewer than 20 transitions, which is the usual case on the 13-15 parameter examples.
 - **`scripts/reconstruct_marginalised.py`:** exact posteriors of the parameters desilike marginalises analytically,
   from a ZAPS chain (one conditional Gaussian draw per chain draw).
 - **Full-shape example** `examples/fullshape_desi` (DESI members only) with `scripts/launch_perlmutter_desilike.sh`: the

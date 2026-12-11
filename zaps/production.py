@@ -236,7 +236,9 @@ def run_production(target, ho, seed=0, say=print, partial_out=None, **opts):
     status = "converged" if info else "unconverged"
     if info is None:
         say(f"PROD_UNCONVERGED: stop rule never fired in {len(chain)} transitions (second half kept)"); chain = chain[len(chain) // 2:]
-    W = np.stack(chain); tf = float(tau_geyer(W).max()) if len(W) >= 20 else np.nan
+    # 2026-12-10: the stop's own tau when it fired (same window).  The old len >= 20 guard left the check at nan, i.e. never
+    #   SLOWMIX, exactly when production stops earliest (real9: 10 kept transitions).
+    W = np.stack(chain); tf = float(info["tau"]) if info else (float(tau_geyer(W).max()) if len(W) >= 8 else np.nan)
     am = float(np.mean(acc_hist[-max(10, len(chain) // 2):])); tp = (2 - am) / max(am, 1e-3)
     slow = tf / tp > 5
     say(f"MIX-CHECK: tau_max {tf:.1f} vs independence limit (2-a)/a {tp:.2f} at acc {am:.2f} -> ratio {tf / tp:.1f}"
