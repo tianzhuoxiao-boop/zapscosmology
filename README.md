@@ -159,7 +159,10 @@ srun ... python -m zaps.run examples/desilike/run.yaml tag    # same launcher as
 - *Box.* Give `box:` in the target file a cosmology range in which the Boltzmann code is known to return; the sampler never
   evaluates outside it.
 - *Marginalised parameters.* Their posteriors can be reconstructed exactly afterwards: they are Gaussian given the sampled
-  parameters, so one conditional draw per chain draw is enough. This is not part of the package yet.
+  parameters, so one conditional draw per chain draw is enough. `scripts/reconstruct_marginalised.py` does this (usage in
+  its header). It needs a second target file that builds the same posterior with those parameters sampled, and costs
+  (number of reconstructed parameters + 1) evaluations per draw, so run it in parallel over ranges of draws. Used so far on
+  one posterior (the six linear parameters of one tracer of a five-tracer power spectrum fit, 2,432 draws).
 
 **Example (in testing).** `examples/fullshape_desi` is the first full-shape posterior we validated: ΛCDM, DESI DR2 power
 spectrum + bispectrum + post-reconstruction BAO of six tracer bins, plus Lyα BAO and a BBN prior, with exact CLASS +
@@ -292,6 +295,7 @@ examples/           cobaya yamls + run configs; fullshape_desi/ is a desilike fu
 patches/            patch for desilike 2.0.0 (fast tracing of nuisance gradients)
 CHANGELOG.md        what changed, by date, with the commit of each change
 scripts/            Perlmutter launchers and CPU pinning (cobaya targets, and *_desilike for desilike targets)
+                    reconstruct_marginalised.py: posteriors of desilike's analytically marginalised parameters
 setup/              CAMB + CosmoRec build script
 ```
 

@@ -5,6 +5,8 @@ full diff. Dates are when the change was pushed.
 
 ## 2026-12-10
 
+- **`scripts/reconstruct_marginalised.py`:** exact posteriors of the parameters desilike marginalises analytically,
+  from a ZAPS chain (one conditional Gaussian draw per chain draw).
 - **Full-shape example** `examples/fullshape_desi` (DESI members only) with `scripts/launch_perlmutter_desilike.sh`: the
   run files of the validated six-bin P + B + BAO + Lyα + BBN run (35 parameters, 31 min, 0.08 sd from the DESI emcee
   chain). Marked as in testing.
