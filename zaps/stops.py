@@ -161,6 +161,44 @@ def axis_drift_tau(X, t, N, d, a=0, c=5, B=100):
     return (float(zw[iw]), iw, "width", tx) if zw[iw] >= zl[il] else (float(zl[il]), il, "loc", tx)
 
 
+def axis_equiv(X, t, N, d, n_ref, a=0, c=5, B=100, alpha=0.05):
+    """2026-12-10 per-direction stationarity as an EQUIVALENCE test between adjacent windows.  axis_drift_tau asks "is a change
+    significant?" and passes when it is not, which fails both ways: short noisy windows pass while the cloud still spreads (DESI DR2
+    P + BAO, wide counterterm prior: single passes at 128-432 calls/chain, arrival ~500), and after arrival the worst of 2d noisy
+    readings keeps brushing the threshold.  Here a pass needs stationarity to be SHOWN:
+      tolerance  what a start ensemble of n_ref chains cannot itself resolve in one direction: log-width zc / sqrt(2 n_ref),
+                 location zc / sqrt(n_ref) widths (zc = two-sided Bonferroni level over the 2d tests);
+      window     w >= c * tau_x, lengthened until zc * (median bootstrap SE of the log-width change) <= tolerance / 2;
+      pass       |change| + zc * SE < tolerance in every direction, for width and location.
+    Same statistics and chain bootstrap as axis_drift_tau.  Returns dict(ok, why, w, ug, ul, tw, tl): ug, ul = worst upper bounds."""
+    zc = float(norm.ppf(1 - alpha / (4 * d))); tw, tl = zc / np.sqrt(2 * n_ref), zc / np.sqrt(n_ref); n = t - a
+    out = dict(ok=False, why="", w=0, ug=np.inf, ul=np.inf, tw=tw, tl=tl)
+    if n < 16:
+        return dict(out, why="history too short")
+    H = np.stack(X[a + n // 2:t]); _, Q = np.linalg.eigh(rridge(np.cov(H.reshape(-1, d).T), 1e-12))
+    w = int(np.ceil(c * float(tau_geyer(H @ Q).max())))
+    for _ in range(3):
+        if n < 2 * w:
+            return dict(out, why="history shorter than two windows", w=w)
+        XA, XH = np.stack(X[t - w:t]), np.stack(X[t - 2 * w:t - w])
+        _, Q = np.linalg.eigh(rridge(np.cov(XA.reshape(-1, d).T), 1e-12))
+        def st(ci):
+            PA, PH = XA[:, ci].reshape(-1, d) @ Q, XH[:, ci].reshape(-1, d) @ Q
+            sH = PH.std(0) + 1e-300
+            return np.log(PA.std(0) / sH), (PA.mean(0) - PH.mean(0)) / sH
+        g, l = st(np.arange(N)); rng = np.random.default_rng(t + 11); bg, bl = [], []
+        for _ in range(B):
+            g_, l_ = st(rng.integers(0, N, N)); bg.append(g_); bl.append(l_)
+        sg, sl = np.std(bg, 0), np.std(bl, 0); need = (zc * np.median(sg) / (tw / 2)) ** 2
+        if need <= 1.0:
+            break
+        w = int(np.ceil(w * need))
+    else:
+        return dict(out, why="window cannot resolve the tolerance", w=w)
+    ug, ul = float((np.abs(g) + zc * sg).max()), float((np.abs(l) + zc * sl).max())
+    return dict(out, ok=bool(ug < tw and ul < tl), w=w, ug=ug, ul=ul)
+
+
 def radial_tilt(XP, DL, t, N, w, K=20, B=100, seed=0):
     """2026-12-04 tilt guard.  delta = prequential (true - surrogate) log p at the proposals of the last w measurements.  Regress
     the per-bin median delta (K quantile bins of the cloud's own whitened radius^2) on radius^2; tilt = slope x (q99 - q50) of
@@ -198,7 +236,7 @@ class Plateau:
     (dbeta = sqrt(ln 2 / Var log p)) until a rung is stationary and not widening, then cool the same way to T = 1; the plateau
     stop then runs on post-anneal data only."""
 
-    def __init__(self, ex, d2_thr=0.15, anneal=True, axis_check=False, axis_alpha=0.05, d2_tau_c=None, width_tol=None, width_win="quarters", tilt_guard=True, axis_win="quarters"):
+    def __init__(self, ex, d2_thr=0.15, anneal=True, axis_check=False, axis_alpha=0.05, d2_tau_c=None, width_tol=None, width_win="quarters", tilt_guard=True, axis_win="quarters", axis_n=None):
         self.ex, self.d2_thr, self.anneal = ex, d2_thr, anneal
         # 2026-12-02 d2_tau_c (None = the fixed 25-measurement D2 windows checked every stop_check calls/chain): D2 windows of
         # w = ceil(c * tau) measurements, tau = Geyer IAT of the per-chain paid log p over the last half of the (post-anneal) history,
@@ -226,7 +264,11 @@ class Plateau:
         # among many settled Gaussian dimensions (pr1_d20: replay z_max 6.4-7.0 at the stop vs crit 3.2; rgauss10 1.9 vs 3.0).
         from scipy.stats import norm as _n
         self.axis_check, self.zc = axis_check, float(_n.ppf(1 - axis_alpha / (4 * ex.d)))
-        self.axis_win = axis_win                 # "tau_x" (2026-12-10): adjacent windows of 5 tau_x (axis_drift_tau)
+        self.axis_win = axis_win                 # "quarters" (axis_drift) | "tau_x" (axis_drift_tau) | "equiv" (axis_equiv, recommended)
+        if axis_n is None:                       # "equiv": chains of the production start ensemble = the worker pool, else the explorer's
+            import os
+            axis_n = max(ex.N, int(os.environ.get("SLURM_NTASKS", "0")) - 1 if getattr(ex.T, "pooled", False) else 0)
+        self.axis_n = int(axis_n)
         d, N, k = ex.d, ex.N, ex.k
         self.W = max(1, int(np.ceil((1 + d + d * (d + 1) // 2) / (N * k))))
         self.d2_streak = 0; self.pls = 0; self.plt = -10 ** 9
@@ -274,7 +316,16 @@ class Plateau:
                     #   growth -.122 +- .016 with a collapsed step size; coverage .48).  Stationary = neither widening nor narrowing.
                     ex.say(f"  NARROWING calls/chain {ex.calls:.0f}: width growth {gw:+.4f} +- {gs:.4f} -> keep exploring")
                 elif not widening:
-                    if self.axis_check:
+                    if self.axis_check and self.axis_win == "equiv":
+                        r = axis_equiv(ex.X, t, ex.N, ex.d, self.axis_n, a=self.t_end, c=self.d2_tau_c or 5)
+                        if not r["ok"]:
+                            ex.say(f"  AXIS-EQUIV calls/chain {ex.calls:.0f}: " + (r["why"] if r["why"] else
+                                   f"worst direction bound width {r['ug']:.2f} (tol {r['tw']:.2f}) loc {r['ul']:.2f} (tol {r['tl']:.2f}), "
+                                   f"window {r['w']} meas") + " -> keep exploring")
+                            return None
+                        ex.say(f"  AXIS-EQUIV calls/chain {ex.calls:.0f}: stationary in every direction: bound width {r['ug']:.2f} < {r['tw']:.2f}, "
+                               f"loc {r['ul']:.2f} < {r['tl']:.2f} (window {r['w']} meas, {self.axis_n} chains)")
+                    elif self.axis_check:
                         if self.axis_win == "tau_x":
                             za, ax, kind, _ = axis_drift_tau(ex.X, t, ex.N, ex.d, a=self.t_end, c=self.d2_tau_c or 5)
                         else:
