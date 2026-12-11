@@ -102,10 +102,13 @@ class DesilikeModel:
         return {n: float(x[self.pnames.index(n)]) for n in (self.pnames if names is None else names)}
 
     def _tidy(self):
-        """return freed memory to the system.  Each new cosmology allocates and frees ~150 MB (CLASS tables); glibc keeps it in its
-        arenas, so a worker grows by that much per call until the node runs out of memory.  malloc_trim gives it back."""
+        """return freed memory to the system.  Each new cosmology allocates and frees a few hundred MB (Boltzmann tables); glibc
+        keeps it in its arenas, so a worker grows by that much per call until the node runs out of memory.  malloc_trim gives it
+        back (0.15 s per call, growth ~0).  A full gc.collect() costs 0.8 s here and is not what frees the memory, so it runs
+        only every 50th call."""
         self._ncall = getattr(self, "_ncall", 0) + 1
-        import gc; gc.collect()
+        if self._ncall % 50 == 0:
+            import gc; gc.collect()
         try:
             if getattr(self, "_libc", None) is None:
                 import ctypes; self._libc = ctypes.CDLL("libc.so.6")
