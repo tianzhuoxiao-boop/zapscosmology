@@ -32,6 +32,8 @@ explore:
   stop: plateau           # zaps.stops.EXPLORE_STOPS
   stop_opts: {d2_thr: 0.15, anneal: false, d2_tau_c: 5, tilt_guard: true, width_tol: ens}   # D2 windows = 5 x the paid-log p autocorrelation time (2026-12-02);
                           # anneal off (user 2026-12-03); tilt_guard: no stop while the prequential true-sur error tilts up at the cloud edge (2026-12-04)
+                          # opt-in for strongly curved / one-sided posteriors: axis_check: true, axis_win: tau_x (worst principal direction
+                          #   stationary between adjacent windows of 5 autocorrelation times; see README)
   da: true                # 2026-12-04: delayed acceptance on the paid values (0 extra calls) -- stops drift into surrogate holes (tDA, tH pocorosen)
   laps_C: 0.01            # 2026-12-04: phase-1 step-size target; 0.1 under-populates tails ~10x (unadjusted MCLMC bias, exact-gradient repro)
   wfd: 100.0              # FD-row weight in the quadratic fit

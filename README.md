@@ -102,6 +102,22 @@ Useful options of `zaps.run` (the launcher passes them through):
 Rerunning the same command after a timeout continues where it stopped (exploration checkpoints itself every 10 minutes;
 production keeps `<tag>_draws_partial.npz`). Use a new tag for a new run.
 
+**Strongly non-Gaussian posteriors.** The default exploration stop tests the width of the chain cloud averaged over all
+directions. A posterior with one long curved or one-sided direction among many well-behaved ones (for example a heavy
+shoulder in a bias parameter) can pass that average while the cloud is still spreading along it; production then has to
+fill the missing region itself and converges slowly. For such targets add a per-direction test to the run file:
+
+```yaml
+explore:
+  stop_opts: {d2_thr: 0.15, anneal: false, d2_tau_c: 5, tilt_guard: true, width_tol: ens, axis_check: true, axis_win: tau_x}
+```
+
+Exploration then stops only once the worst principal direction is stationary between two adjacent windows of five
+autocorrelation times. It is off by default: on near-Gaussian posteriors it is not needed, and it lengthens exploration on
+hard ones (the price of covering them). A production run that reaches its effective sample size but keeps failing the
+drift test is the sign that this option was needed. The stop options of a resumed exploration are taken from the current
+run file, so the option can be switched on when resuming from a checkpoint.
+
 ## Many nuisance parameters: fit them first
 
 With tens of nuisance parameters (foregrounds, calibrations, bandpass shifts) a start point that only knows the

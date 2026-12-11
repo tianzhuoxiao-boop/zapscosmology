@@ -133,6 +133,34 @@ def axis_drift(X, t, N, d, a=0, B=100):
     return (float(zw[iw]), iw, "width") if zw[iw] >= zl[il] else (float(zl[il]), il, "loc")
 
 
+def axis_drift_tau(X, t, N, d, a=0, c=5, B=100):
+    """2026-12-10 per-direction stationarity between ADJACENT windows of w = ceil(c * tau_x) measurements (tau_x as in
+    width_growth_tau), on the principal axes of the newer window; chain bootstrap with the same chains in both windows.  The
+    history-quarter axis_drift keeps reading 'growing' long after arrival because its older window holds the early narrow cloud
+    (DESI DR2 P + BAO with a wide counterterm prior: z 8-13 up to 684 calls/chain, while this test passes from 524,
+    where the occupation of the LRG3 b2 shoulder levels off).  Returns (z_max, axis, kind, tau_x); z_max = inf if the history is shorter than 2 w."""
+    n = t - a
+    if n < 16:
+        return np.inf, -1, "", np.nan
+    H = np.stack(X[a + n // 2:t]); _, Q = np.linalg.eigh(rridge(np.cov(H.reshape(-1, d).T), 1e-12))
+    tx = float(tau_geyer(H @ Q).max()); w = int(np.ceil(c * tx))
+    if n < 2 * w:
+        return np.inf, -1, "", tx
+    XA, XH = np.stack(X[t - w:t]), np.stack(X[t - 2 * w:t - w])
+    _, Q = np.linalg.eigh(rridge(np.cov(XA.reshape(-1, d).T), 1e-12))
+    def st(ci):
+        PA, PH = XA[:, ci].reshape(-1, d) @ Q, XH[:, ci].reshape(-1, d) @ Q
+        sH = PH.std(0) + 1e-300
+        return np.log(PA.std(0) / sH), (PA.mean(0) - PH.mean(0)) / sH
+    w0, l0 = st(np.arange(N))
+    rng = np.random.default_rng(t + 11); bw, bl = [], []
+    for _ in range(B):
+        w_, l_ = st(rng.integers(0, N, N)); bw.append(w_); bl.append(l_)
+    zw = np.abs(w0) / (np.std(bw, 0) + 1e-12); zl = np.abs(l0) / (np.std(bl, 0) + 1e-12)
+    iw, il = int(np.argmax(zw)), int(np.argmax(zl))
+    return (float(zw[iw]), iw, "width", tx) if zw[iw] >= zl[il] else (float(zl[il]), il, "loc", tx)
+
+
 def radial_tilt(XP, DL, t, N, w, K=20, B=100, seed=0):
     """2026-12-04 tilt guard.  delta = prequential (true - surrogate) log p at the proposals of the last w measurements.  Regress
     the per-bin median delta (K quantile bins of the cloud's own whitened radius^2) on radius^2; tilt = slope x (q99 - q50) of
@@ -170,7 +198,7 @@ class Plateau:
     (dbeta = sqrt(ln 2 / Var log p)) until a rung is stationary and not widening, then cool the same way to T = 1; the plateau
     stop then runs on post-anneal data only."""
 
-    def __init__(self, ex, d2_thr=0.15, anneal=True, axis_check=False, axis_alpha=0.05, d2_tau_c=None, width_tol=None, width_win="quarters", tilt_guard=True):
+    def __init__(self, ex, d2_thr=0.15, anneal=True, axis_check=False, axis_alpha=0.05, d2_tau_c=None, width_tol=None, width_win="quarters", tilt_guard=True, axis_win="quarters"):
         self.ex, self.d2_thr, self.anneal = ex, d2_thr, anneal
         # 2026-12-02 d2_tau_c (None = the fixed 25-measurement D2 windows checked every stop_check calls/chain): D2 windows of
         # w = ceil(c * tau) measurements, tau = Geyer IAT of the per-chain paid log p over the last half of the (post-anneal) history,
@@ -198,6 +226,7 @@ class Plateau:
         # among many settled Gaussian dimensions (pr1_d20: replay z_max 6.4-7.0 at the stop vs crit 3.2; rgauss10 1.9 vs 3.0).
         from scipy.stats import norm as _n
         self.axis_check, self.zc = axis_check, float(_n.ppf(1 - axis_alpha / (4 * ex.d)))
+        self.axis_win = axis_win                 # "tau_x" (2026-12-10): adjacent windows of 5 tau_x (axis_drift_tau)
         d, N, k = ex.d, ex.N, ex.k
         self.W = max(1, int(np.ceil((1 + d + d * (d + 1) // 2) / (N * k))))
         self.d2_streak = 0; self.pls = 0; self.plt = -10 ** 9
@@ -246,7 +275,10 @@ class Plateau:
                     ex.say(f"  NARROWING calls/chain {ex.calls:.0f}: width growth {gw:+.4f} +- {gs:.4f} -> keep exploring")
                 elif not widening:
                     if self.axis_check:
-                        za, ax, kind = axis_drift(ex.X, t, ex.N, ex.d, a=self.t_end)
+                        if self.axis_win == "tau_x":
+                            za, ax, kind, _ = axis_drift_tau(ex.X, t, ex.N, ex.d, a=self.t_end, c=self.d2_tau_c or 5)
+                        else:
+                            za, ax, kind = axis_drift(ex.X, t, ex.N, ex.d, a=self.t_end)
                         if za > self.zc:
                             ex.say(f"  AXIS-DRIFT calls/chain {ex.calls:.0f}: worst direction {ax} ({kind}) z {za:.2f} > {self.zc:.2f} -> keep exploring")
                             return None

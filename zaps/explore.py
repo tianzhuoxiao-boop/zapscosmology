@@ -556,5 +556,10 @@ class Explorer:
                 setattr(self, a, st[a])
         for a, v in st["sur"].items():
             setattr(self.sur, a, v)
+        # the rule's options come from THIS run's config, not the checkpoint (a resume with a changed stop_opts must use the new ones)
+        cfg = {a: getattr(self.stop, a) for a in ("d2_thr", "anneal", "axis_check", "axis_win", "zc", "d2_tau_c", "width_tol", "width_win", "tilt_guard")
+               if hasattr(self.stop, a)}
         for a, v in st["stop"].items():
+            setattr(self.stop, a, v)
+        for a, v in cfg.items():
             setattr(self.stop, a, v)
