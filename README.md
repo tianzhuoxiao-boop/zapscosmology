@@ -109,14 +109,22 @@ fill the missing region itself and converges slowly. For such targets add a per-
 
 ```yaml
 explore:
-  stop_opts: {d2_thr: 0.15, anneal: false, d2_tau_c: 5, tilt_guard: true, width_tol: ens, axis_check: true, axis_win: tau_x}
+  stop_opts: {d2_thr: 0.15, anneal: false, d2_tau_c: 5, tilt_guard: true, width_tol: ens, axis_check: true, axis_win: equiv}
 ```
 
-Exploration then stops only once the worst principal direction is stationary between two adjacent windows of five
-autocorrelation times. It is off by default: on near-Gaussian posteriors it is not needed, and it lengthens exploration on
-hard ones (the price of covering them). A production run that reaches its effective sample size but keeps failing the
-drift test is the sign that this option was needed. The stop options of a resumed exploration are taken from the current
-run file, so the option can be switched on when resuming from a checkpoint.
+Exploration then stops only once every principal direction of the cloud is *shown* to be stationary between two adjacent
+windows: the change in width and position, plus its uncertainty, must be smaller than what the production start
+ensemble could resolve (24% in width for 95 chains). The window is at least five autocorrelation times and is lengthened
+until the test is that precise, so a short noisy window cannot pass. The log reports each verdict on an `AXIS-EQUIV` line.
+
+- It is off by default: near-Gaussian posteriors do not need it, and it lengthens exploration (on the test below the
+  stop comes up to about 190 calls per chain after the chains have arrived).
+- A production run that reaches its effective sample size but keeps failing the drift test is the sign it was needed.
+- The stop options of a resumed exploration are taken from the current run file, so it can be switched on when resuming.
+- Status: developed on one posterior (DESI DR2 power spectrum + BAO with a wide counterterm prior, 25 parameters). Replayed
+  on two saved explorations of it (95 and 47 chains), it never stops before the non-Gaussian shoulder is covered. It has not yet been used
+  in a full run. `axis_win: tau_x`, the earlier version, passes when a change is merely *not significant*; that can happen
+  early by chance and it is kept only so that earlier runs can be reproduced.
 
 ## desilike posteriors (full-shape analyses, exact theory)
 
@@ -182,24 +190,69 @@ for the 13- and 15-parameter examples, which have 6 nuisances each.
 A start file is an `.npz` with `x_opt` (one row, in the order of the sampled parameters) and `pnames`. The simplest way
 to make one is to take the cobaya reference point and overwrite the cosmological entries with your best guess.
 
-## Parallelisation
+## How to parallelise: minimise wall time
 
-The cost is the Boltzmann code, so the unit of parallelism is one **worker = one cobaya model with its own CAMB**.
-Rank 0 is the driver (sampler dynamics and surrogate fits); every other MPI rank is a worker, and each stage sends one
-batch ("wave") of points to all workers at once.
+One rule explains every choice below:
 
-- **Size the pool, not the chains.** The number of exploration chains (workers / 2) and production chains (= workers) is
-  derived from the pool, so every wave fills every worker. More nodes means more chains per wave, not faster single
-  evaluations. 4 nodes (240 workers) is the validated size.
-- **Threads per worker.** CAMB scales poorly beyond ~4 threads, so `launch_perlmutter.sh` gives every worker 2 physical
-  cores (4 hardware threads, `OMP_NUM_THREADS=4`): 64 workers on a 128-core node. The first node runs the driver on 32
-  cores plus 48 workers.
-- **Driver.** Surrogate fits run on the driver in a background thread while the workers evaluate, so they cost little wall
-  time on CPU. A GPU is not needed.
-- **Other clusters.** Any launcher works as long as it starts `python -m zaps.run <run.yaml> <tag>` on all ranks
-  under Slurm `srun` (the pool size is read from `SLURM_NTASKS`), with `OMP_NUM_THREADS` set and ranks pinned to disjoint
-  cores, e.g. `srun -n 256 -c 4 --cpu-bind=cores python -m zaps.run run.yaml tag`. Without `srun` the same command
-  runs serially in one process, which is only useful for checks.
+> **wall time = (number of waves) x (time of the slowest evaluation in a wave) + driver work**
+
+Rank 0 is the driver (sampler dynamics and surrogate fits). Every other MPI rank is a **worker** holding one model with
+its own Boltzmann code. Each stage sends one batch of points (a "wave") to all workers at once and waits for the
+slowest. A single evaluation cannot be made much faster with more threads, so the only real parallelism is *more
+evaluations at the same time*, and the only ways to lose time are waves that are not full, waves that are slower than
+they need to be, and work between waves.
+
+**1. Give a worker only the threads the theory code can use.** CAMB stops scaling at about 4 threads. Extra threads per
+worker are idle cores; more workers are more evaluations per wave.
+- BAO + CMB with CAMB: 2 physical cores per worker (`OMP_NUM_THREADS=4`), 64 workers on a 128-core node.
+- Full shape with CLASS + folpsEFT through desilike: a worker needs about 6 GB, so 25 workers per node with 5 cores
+  each (`OMP_NUM_THREADS=10`). Here memory, not cores, sets the density.
+
+**2. Make every batch exactly one full wave.** The log prints a `POOL` line for each stage with the number of waves and
+the utilisation; it should read `1 wave(s)` and close to 100%.
+- *Exploration* pays 2 evaluations per chain per step, so the right number of chains is **workers / 2**. With 95 chains on
+  95 workers each step is two waves, and the chains advance half as fast for the same wall time (measured: 5.7 s against
+  3.1 s per call per chain). More chains give the surrogate more data per step, but exploration is limited by how far the
+  chains have travelled, not by data.
+- *Production* pays 1 evaluation per chain per transition, so chains = workers (the default).
+- `explore.nchains: auto` uses workers / 2 with a floor of 64. With fewer than 128 workers set it by hand
+  (`explore.nchains: 47` for 95 workers).
+
+**3. Know what more nodes buy.** Exploration needs a number of calls *per chain* that the posterior sets (about 100 to
+300 for the near-Gaussian examples here, about 500 with a long non-Gaussian shoulder). More nodes add chains, not
+speed, so they do not shorten exploration. They do shorten production, whose effective sample size per transition grows
+with the number of chains, and the init at high dimension, whose finite-difference Hessian is spread over the pool.
+Four nodes is the validated size; beyond that the return is mostly in production.
+
+**4. Keep the wave as fast as its slowest worker.** Pin every rank to its own whole cores (the launcher does), never
+oversubscribe, and leave memory headroom: one swapping or contended worker delays all the others.
+
+**5. Time one evaluation and look at its parts.** Everything a worker does per call is multiplied by the number of
+waves. In the full-shape runs a garbage-collection step after each call cost 0.8 s of 3.5 s without doing anything
+useful; removing it took a quarter off every call. Time a new-cosmology call, a same-cosmology call (everything except
+the Boltzmann code) and any bookkeeping separately before a long run.
+
+**6. Keep the driver out of the way.** Surrogate fits run in a background thread while the workers evaluate, so they
+cost almost no wall time on CPU and a GPU is not needed. The driver keeps its own cores (32 on the first node in the CAMB
+layout).
+
+**7. Do the serial work before the allocation.** `python -m zaps.prepare` (model check and parameter caches) runs once
+on a login node. Inside the allocation every worker builds and compiles its model in parallel at start-up. Launch
+immediately after the allocation is granted; stages checkpoint, so a run that hits the time limit resumes.
+
+**Measured end to end** (Perlmutter CPU nodes, one seed each):
+
+| posterior | parameters | workers | per evaluation | end to end |
+|---|---|---|---|---|
+| BAO + lite CMB, CAMB (`examples/omegak`, `examples/w0wamnu`) | 13 to 15 | 240 on 4 nodes | CAMB-bound | 12 to 21 min |
+| BAO + full CMB likelihoods, CAMB (`examples/w0wamnu_fullcmb`) | 90 | 240 on 4 nodes | CAMB-bound | about 55 min |
+| Full shape, CLASS + folpsEFT (desilike) | 25 to 35 | 95 to 120 on 4 nodes | about 3 s | 23 to 31 min |
+| The same with a wide counterterm prior (long non-Gaussian shoulder) | 25 | 95 on 4 nodes | about 2.6 s | 56 min |
+
+**Other clusters.** Any launcher works as long as it starts `python -m zaps.run <run.yaml> <tag>` on all ranks under
+Slurm `srun` (the pool size is read from `SLURM_NTASKS`), with `OMP_NUM_THREADS` set and ranks pinned to disjoint cores,
+e.g. `srun -n 256 -c 4 --cpu-bind=cores python -m zaps.run run.yaml tag`. Without `srun` the same command runs serially
+in one process, which is only useful for checks.
 
 ## Checking a result
 
@@ -219,6 +272,7 @@ zaps/            the package: run.py (driver), init/optim/el2o, explore, handoff
   defaults.yaml     every setting and its validated value
 examples/           cobaya yamls + run configs; desilike/ is a template for desilike posteriors
 patches/            patch for desilike 2.0.0 (fast tracing of nuisance gradients)
+CHANGELOG.md        what changed, by date, with the commit of each change
 scripts/            Perlmutter launcher and CPU pinning
 setup/              CAMB + CosmoRec build script
 ```

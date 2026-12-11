@@ -1,0 +1,29 @@
+# Changelog
+
+Changes to the public package, newest first. Each entry names the commit that made it; `git show <commit>` gives the
+full diff. Dates are when the change was pushed.
+
+## 2026-12-10
+
+- **Exploration stop for strongly non-Gaussian posteriors: equivalence test** (`axis_check: true, axis_win: equiv`,
+  opt-in). Replaces the significance test of `1b4d541` as the recommended setting. A direction now passes only when its
+  change between adjacent windows is shown to be below what the start ensemble can resolve. Reason: the significance
+  test passed by chance on a cloud that was still spreading (a 47-chain run stopped at 160 calls per chain; the chains
+  arrive near 500). Replayed on saved explorations; not yet used in a full run. `axis_win: tau_x` is kept unchanged for
+  reproducing earlier runs.
+- **README: "How to parallelise: minimise wall time"** replaces the short parallelisation section. Rules and measured
+  timings from the BAO + CMB and full-shape runs. The desilike template now uses workers / 2 exploration chains, so each
+  exploration step is one wave.
+- `0e114b9` **desilike target: cheaper memory clean-up after each call.** Garbage collection every 50th call instead of
+  every call; 3.5 s to 2.6 s per evaluation, same log posterior, memory flat.
+- `144f434` **desilike target.** Samples a desilike posterior with the exact theory (no emulator); patch for desilike
+  2.0.0 in `patches/`; template in `examples/desilike/`.
+- `1b4d541` **Exploration stop: per-direction test** (`axis_check: true, axis_win: tau_x`, opt-in), and a resumed
+  exploration now takes its stop options from the current run file.
+
+## 2026-12-09
+
+- `514b1f4` README: nuisance pre-fit for many-nuisance posteriors; measured w0wa+mnu timing.
+- `c18cc5f` 90-parameter full-CMB w0wa+mnu example.
+- `4a3923e` Launcher judges success from the log; measured Omega_k timing.
+- Earlier commits: first public version (package, BAO + CMB examples, JAX likelihoods, Perlmutter launcher). See `git log`.

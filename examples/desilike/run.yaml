@@ -6,7 +6,7 @@ init:
   el2o: false                 # start from the Newton + Laplace result
   runs: 1                     # warm start only, from the parameters' reference values
 explore:
-  nchains: 95                 # = number of workers: 2 full waves per measurement
+  nchains: 47                 # = workers / 2 (here 95 workers): each step is one full wave
   # for strongly non-Gaussian nuisance directions (README, "Strongly non-Gaussian posteriors"):
   # stop_opts: {d2_thr: 0.15, anneal: false, d2_tau_c: 5, tilt_guard: true, width_tol: ens, axis_check: true, axis_win: tau_x}
 production:
