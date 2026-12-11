@@ -127,10 +127,10 @@ def run_production(target, ho, seed=0, say=print, partial_out=None, **opts):
     S_pk = int(o["sur_pick"]); Pho, Pw = sur.P, sur.P; e_ho, e_w, use_ho = [], [], False; n_pick = [0, 0]
 
     vz = lambda P, zz: sur.f(P, sur.norm, jnp.asarray(xm) + jnp.asarray(Lc) @ zz)   # surrogate in z (norm fixed: frame never changes)
-    step, vg = make_billiard_step(vz, d, xm, Lc, target.lo, target.hi)
+    _, vg, trj = make_billiard_step(vz, d, xm, Lc, target.lo, target.hi)
     if pend0 is not None:
         vzp = lambda P, zz: sp.f(P, sp.norm, jnp.asarray(xm) + jnp.asarray(Lc) @ zz)
-        step_p, vg_p = make_billiard_step(vzp, d, xm, Lc, target.lo, target.hi)
+        _, vg_p, trj_p = make_billiard_step(vzp, d, xm, Lc, target.lo, target.hi)
     ctl = ESJDController(0.5 / np.sqrt(d), o["eps_split"]); stop = PRODUCTION_STOPS[o["stop"]](**o["stop_opts"])
     chees = o["L_adapt"] in ("chees", "chees_split"); csplit = o["L_adapt"] == "chees_split"
     # chees_split (2026-12-01): paired L split.  Half the chains integrate L e^{+L_split}, half L e^{-L_split} (shared jitter draw),
@@ -147,20 +147,16 @@ def run_production(target, ho, seed=0, say=print, partial_out=None, **opts):
         if csplit:
             sgL = rng.permutation(np.resize([1.0, -1.0], nchain)); hj = rng.uniform(0.0, 2.0)
             n_i = np.maximum(1, np.rint(hj * np.exp(logL + o["L_split"] * sgL) / epsC)).astype(int); ns = int(n_i.max())
-            e = np.full(nchain, epsC); n_ij = jnp.asarray(n_i)
+            e = np.full(nchain, epsC)
         elif chees:
             hj = rng.uniform(0.0, 2.0); ns = int(max(1, np.rint(hj * np.exp(logL) / epsC))); e = np.full(nchain, epsC)
         else:
             e = ctl.split(rng, nchain); ns = int(rng.integers(1, 2 * o["steps"]))
-        stp, vgt = (step_p, vg_p) if pend0 is not None else (step, vg)     # provisional (explore) surrogate until the hand-off fit lands
-        P = Pcur; Zj = jnp.asarray(Zc); lp0, g = vgt(P, Zj); U = jnp.asarray(u); ke = np.zeros(nchain); Ej = jnp.asarray(e)
-        for k_ in range(ns):
-            if csplit:
-                Zn, Un, _, gn, dk = stp(P, Zj, U, g, Ej); on = k_ < n_ij
-                Zj = jnp.where(on[:, None], Zn, Zj); U = jnp.where(on[:, None], Un, U); g = jnp.where(on[:, None], gn, g)
-                ke += np.asarray(jnp.where(on, dk, 0.0))
-            else:
-                Zj, U, _, g, dk = stp(P, Zj, U, g, Ej); ke += np.asarray(dk)
+        if not csplit:
+            n_i = np.full(nchain, ns)
+        trt, vgt = (trj_p, vg_p) if pend0 is not None else (trj, vg)      # provisional (explore) surrogate until the hand-off fit lands
+        P = Pcur; Zj = jnp.asarray(Zc); lp0, g = vgt(P, Zj)
+        Zj, U, g, ke = trt(P, Zj, jnp.asarray(u), g, jnp.asarray(e), jnp.asarray(n_i), ns); ke = np.asarray(ke)
         Zp = np.asarray(Zj); Xp = xof(Zp)
         if len(fast):
             lpn, Gn = target.fast_grad(Xp); okg = np.all(np.isfinite(Gn), 1); GXp.append(Xp[okg]); GGp.append(Gn[okg])

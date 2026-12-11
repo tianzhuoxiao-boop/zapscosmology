@@ -64,24 +64,32 @@ def laps_eps(eps, dE, ok, y, g, d, C=0.1, eps_up=1.2, eps_cap=1000.0, trust=np.i
 
 def make_billiard_step(value_fn, d, xm, Lc, lo, hi, maxb=32):
     """production integrator in z (x = xm + Lc z), value_fn(params, z).  Returns jitted
-    step(params, Z, U, G, eps_vec) -> (Z, U, lp, G, dK) and vg(params, Z) -> (lp, G), vmapped over chains."""
+    step(params, Z, U, G, eps_vec) -> (Z, U, lp, G, dK), vg(params, Z) -> (lp, G), vmapped over chains, and
+    traj(params, Z, U, G, eps_vec, n_i, ns) -> (Z, U, G, sum dK): n_i steps per chain in one compiled loop."""
     W = walls(lo, hi)
     A = jnp.asarray(np.array([s * np.asarray(Lc)[i] for i, b, s in W])) if W else None
     c = jnp.asarray(np.array([s * (b - xm[i]) for i, b, s in W])) if W else None
     vg = jax.value_and_grad(value_fn, argnums=1)
 
+    def first_hit(z, u):
+        gap = A @ z - c; au = A @ u
+        t = jnp.where(au < -1e-300, gap / jnp.maximum(-au, 1e-300), jnp.inf)
+        k = jnp.argmin(t); return k, t[k]
+
     def drift(z, u, eps):
         if A is None:
             return z + eps * u, u
-        def body(_, st):
-            z, u, rem = st
-            gap = A @ z - c; au = A @ u
-            t = jnp.where(au < -1e-300, gap / jnp.maximum(-au, 1e-300), jnp.inf)
-            k = jnp.argmin(t); hit = t[k] < rem; dt = jnp.where(hit, t[k], rem)
+        # 2026-12-10: early exit instead of always maxb passes.  A pass changes nothing once rem == 0 and no wall lies behind
+        #   (t_hit >= 0): it adds 0 * u.  Stopping there gives the same result as the fixed maxb passes; d=90: 38 -> 4 ms per step
+        #   with the fused trajectory below.
+        def body(st):
+            z, u, rem, i, _ = st
+            k, tk = first_hit(z, u); hit = tk < rem; dt = jnp.where(hit, tk, rem)
             z = z + dt * u; ak = A[k]
             u = jnp.where(hit, u - 2 * (u @ ak) * ak / (ak @ ak), u)
-            return z, u, rem - dt
-        z, u, _ = jax.lax.fori_loop(0, maxb, body, (z, u, eps))
+            rem = rem - dt; _, tn = first_hit(z, u)
+            return z, u, rem, i + 1, (rem > 0) | (tn < rem)
+        z, u, _, _, _ = jax.lax.while_loop(lambda st: (st[3] < maxb) & st[4], body, (z, u, eps, jnp.int32(0), jnp.bool_(True)))
         return z, u
 
     def step(P, z, u, g, eps):
@@ -90,7 +98,19 @@ def make_billiard_step(value_fn, d, xm, Lc, lo, hi, maxb=32):
         lp, g = vg(P, z)
         u, k2 = esh(u, g, eps / 2, d)
         return z, u, lp, g, k1 + k2
-    return jax.jit(jax.vmap(step, in_axes=(None, 0, 0, 0, 0))), jax.jit(jax.vmap(vg, in_axes=(None, 0)))
+    vstep = jax.vmap(step, in_axes=(None, 0, 0, 0, 0))
+
+    def traj(P, Z, U, G, E, n_i, ns):
+        """2026-12-10: a whole transition in one compiled loop (was one Python-dispatched step at a time: ~half of the production
+        wall at d=90, freal7 16.8 s per transition against an 8 s CAMB wave).  Chain i takes n_i steps and is frozen after; ns =
+        max n_i.  Returns (Z, U, G, sum of kinetic-energy changes)."""
+        def body(k, st):
+            Z, U, G, ke = st
+            Zn, Un, _, Gn, dk = vstep(P, Z, U, G, E); on = k < n_i
+            return (jnp.where(on[:, None], Zn, Z), jnp.where(on[:, None], Un, U), jnp.where(on[:, None], Gn, G),
+                    ke + jnp.where(on, dk, 0.0))
+        return jax.lax.fori_loop(0, ns, body, (Z, U, G, jnp.zeros(Z.shape[0], Z.dtype)))
+    return jax.jit(vstep), jax.jit(jax.vmap(vg, in_axes=(None, 0))), jax.jit(traj)
 
 
 class ESJDController:
