@@ -236,8 +236,8 @@ the utilisation; it should read `1 wave(s)` and close to 100%.
   3.1 s per call per chain). More chains give the surrogate more data per step, but exploration is limited by how far the
   chains have travelled, not by data.
 - *Production* pays 1 evaluation per chain per transition, so chains = workers (the default).
-- `explore.nchains: auto` uses workers / 2 with a floor of 64. With fewer than 128 workers set it by hand
-  (`explore.nchains: 47` for 95 workers).
+- `explore.nchains: auto` (the default) uses workers / 2, i.e. one full wave per step (47 chains for 95 workers). Only below
+  64 workers does it run several full waves per step, to keep at least 32 chains.
 
 **3. Know what more nodes buy.** Exploration needs a number of calls *per chain* that the posterior sets (about 100 to
 300 for the near-Gaussian examples here, about 500 with a long non-Gaussian shoulder). More nodes add chains, not

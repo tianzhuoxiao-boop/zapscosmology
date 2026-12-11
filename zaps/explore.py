@@ -55,8 +55,12 @@ class Explorer:
         if o["nchains"] == "auto":   # 2026-12-05 fill the evaluator pool: one wave = N chains x 2k (central FD) evaluations.  64 chains
             #   left 112 of 240 CAMB workers idle all of explore (freal1/2); the plateau window W ~ P/(N k) shrinks with N.
             #   Unpooled (synthetic, jitted) targets: no pool to fill, 64 (the validated default).
+            # 2026-12-10: the floor is now whole waves of at least 32 chains (was a flat 64): with 95 workers the old floor gave 64
+            #   chains = 128 evaluations = 2 waves at 67% utilisation; 47 chains (one wave) ran 2.75 vs 5.7 s per call per chain on the
+            #   DESI full-shape posterior (w6/w7) and w7 matched the 95-chain result.  Pools of >= 64 workers: workers / 2k, one wave.
             pool = int(os.environ.get("SLURM_NTASKS", "0")) - 1 if getattr(target, "pooled", False) else 0
-            o["nchains"] = max(64, pool // (2 * int(o["k"]))) if pool > 0 else 64          # central FD: 2k calls per chain
+            n1 = max(1, pool // (2 * int(o["k"])))                                          # central FD: 2k calls per chain
+            o["nchains"] = n1 * -(-32 // n1) if pool > 0 else 64
         self.T = target; self.d = d = target.d; self.N = N = int(o["nchains"]); self.k = int(o["k"]); self.stop_check = o["stop_check"]
         _pl = int(os.environ.get("SLURM_NTASKS", "0")) - 1 if getattr(target, "pooled", False) else 0
         if _pl > 0:

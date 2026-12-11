@@ -10,6 +10,9 @@ full diff. Dates are when the change was pushed.
   (200 chains, 60 transitions). At d=90 a surrogate step went from 37 ms to 4 ms. In the 90-parameter run (freal7)
   trajectories were 43% of production wall time: about 17 min of production becomes about 10 (projected from the
   logged step counts). d=25 full shape: about 9% of production.
+- **`explore.nchains: auto` now gives one full wave for any pool of 64 or more workers** (workers / 2). The old floor of
+  64 chains made every step two waves below 128 workers, which halves the pace (desilike, 95 workers: 5.7 against
+  2.75 s per call per chain). The desilike template no longer has to set it by hand.
 - **`scripts/reconstruct_marginalised.py`:** exact posteriors of the parameters desilike marginalises analytically,
   from a ZAPS chain (one conditional Gaussian draw per chain draw).
 - **Full-shape example** `examples/fullshape_desi` (DESI members only) with `scripts/launch_perlmutter_desilike.sh`: the
