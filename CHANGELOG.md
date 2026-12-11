@@ -5,6 +5,10 @@ full diff. Dates are when the change was pushed.
 
 ## 2026-12-10
 
+- **Full-shape example** `examples/fullshape_desi` (DESI members only) with `scripts/launch_perlmutter_desilike.sh`: the
+  run files of the validated six-bin P + B + BAO + Lyα + BBN run (35 parameters, 31 min, 0.08 sd from the DESI emcee
+  chain). Marked as in testing.
+- **desilike template:** the commented stop option now names `axis_win: equiv`, as the README does.
 - **Exploration stop for strongly non-Gaussian posteriors: equivalence test** (`axis_check: true, axis_win: equiv`,
   opt-in). Replaces the significance test of `1b4d541` as the recommended setting. A direction now passes only when its
   change between adjacent windows is shown to be below what the start ensemble can resolve. Reason: the significance

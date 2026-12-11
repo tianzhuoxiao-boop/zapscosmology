@@ -161,10 +161,28 @@ srun ... python -m zaps.run examples/desilike/run.yaml tag    # same launcher as
 - *Marginalised parameters.* Their posteriors can be reconstructed exactly afterwards: they are Gaussian given the sampled
   parameters, so one conditional draw per chain draw is enough. This is not part of the package yet.
 
-**Tested on** DESI DR2 full-shape posteriors with CLASS + folpsEFT and no emulator, on 4 Perlmutter CPU nodes (95 workers,
+**Example (in testing).** `examples/fullshape_desi` is the first full-shape posterior we validated: ΛCDM, DESI DR2 power
+spectrum + bispectrum + post-reconstruction BAO of six tracer bins, plus Lyα BAO and a BBN prior, with exact CLASS +
+folpsEFT. It has 35 sampled parameters (the linear ones are marginalised analytically).
+
+```bash
+export DESI_CLUSTERING=/path/to/desi-clustering      # clone of https://github.com/cosmodesi/desi-clustering
+export DESILIKE_PATCHED=/path/to/patched-desilike    # directory that contains the patched desilike/ (see "Apply the patch" above)
+python -m zaps.prepare examples/fullshape_desi/target.yaml
+salloc -N 4 -C cpu -q interactive -t 01:00:00
+scripts/launch_perlmutter_desilike.sh examples/fullshape_desi/run.yaml fs1
+```
+
+- *Measured:* 31 minutes end to end on 4 nodes (120 workers), 22,295 exact evaluations: init 16 min, exploration 11 min,
+  production 3 min. Means agree with the DESI emcee chain of the same posterior (run with emulators) to 0.08 sd.
+- *Access:* DESI members only. It needs the `desi-clustering` pipeline and the DR2 full-shape data on the DESI disk at NERSC.
+- *Status:* one run, one seed. The run files are the ones of that run; the launcher is the script of that run with the
+  local paths removed and has not been re-run in this form. Full-shape support is still being tested, and this is the
+  only full-shape configuration we recommend for now.
+
+**Tested on** DESI DR2 full-shape posteriors with CLASS + folpsEFT and no emulator, on 4 Perlmutter CPU nodes (95 to 120 workers,
 about 3 s per evaluation): 25 to 35 sampled parameters converged in 23 to 31 minutes end to end. The directory
-`examples/desilike/` is a template, not a runnable example: the data and likelihood definitions of those analyses are not
-part of this repository.
+`examples/desilike/` is a template for your own analysis; `examples/fullshape_desi/` is the runnable case above.
 
 ## Many nuisance parameters: fit them first
 
@@ -270,10 +288,10 @@ zaps/            the package: run.py (driver), init/optim/el2o, explore, handoff
   desilike_target.py  the same for a desilike posterior (autodiff nuisance gradients)
   jaxlikes/         JAX ports of the CMB likelihoods
   defaults.yaml     every setting and its validated value
-examples/           cobaya yamls + run configs; desilike/ is a template for desilike posteriors
+examples/           cobaya yamls + run configs; fullshape_desi/ is a desilike full-shape example, desilike/ a template
 patches/            patch for desilike 2.0.0 (fast tracing of nuisance gradients)
 CHANGELOG.md        what changed, by date, with the commit of each change
-scripts/            Perlmutter launcher and CPU pinning
+scripts/            Perlmutter launchers and CPU pinning (cobaya targets, and *_desilike for desilike targets)
 setup/              CAMB + CosmoRec build script
 ```
 

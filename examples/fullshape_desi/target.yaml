@@ -1,0 +1,3 @@
+# DESI DR2 full shape as a ZAPS target: the posterior is built by build_posterior.py (desilike, exact theory).
+desilike:
+  builder: build_posterior.py

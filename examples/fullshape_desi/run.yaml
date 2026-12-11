@@ -1,0 +1,12 @@
+# LCDM, DESI DR2 full shape (P + B + BAO, six bins) + Lya + BBN, exact CLASS + folpsEFT (no emulator).
+# These are the settings of the validated run; everything not set here = zaps/defaults.yaml.
+yaml: target.yaml
+out_dir: runs
+init:
+  x0: start_lcdm.npz     # the pipeline's fiducial LCDM cosmology, nuisances at their defaults (fitted first by fast_fit)
+  el2o: true
+  fast_fit: true
+explore:
+  nchains: 120           # as validated, with 120 workers (scripts/launch_perlmutter_desilike.sh on 4 nodes)
+production:
+  n: 240
