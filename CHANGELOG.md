@@ -13,6 +13,8 @@ full diff. Dates are when the change was pushed.
 - **`explore.nchains: auto` now gives one full wave for any pool of 64 or more workers** (workers / 2). The old floor of
   64 chains made every step two waves below 128 workers, which halves the pace (desilike, 95 workers: 5.7 against
   2.75 s per call per chain). The desilike template no longer has to set it by hand.
+- **Unknown stage options are an error at start-up.** `production: n: ...` in the two desilike example configs never did
+  anything: production chains are `handoff.n`, by default the worker pool, which is what the validated runs used. Removed.
 - **`scripts/reconstruct_marginalised.py`:** exact posteriors of the parameters desilike marginalises analytically,
   from a ZAPS chain (one conditional Gaussian draw per chain draw).
 - **Full-shape example** `examples/fullshape_desi` (DESI members only) with `scripts/launch_perlmutter_desilike.sh`: the

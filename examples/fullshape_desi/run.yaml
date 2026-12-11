@@ -8,5 +8,3 @@ init:
   fast_fit: true
 explore:
   nchains: 120           # as validated, with 120 workers (scripts/launch_perlmutter_desilike.sh on 4 nodes)
-production:
-  n: 240

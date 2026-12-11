@@ -14,7 +14,7 @@ from .surrogate import Surrogate, CAP, BATCH, rridge
 from .dynamics import make_explore_step, laps_eps
 from .stops import EXPLORE_STOPS, band_lim
 
-DEFAULTS = dict(nchains=64, k=1, h=0.1, meas_every=5, nsteps=15000, adapt_every=50, mm_tol=0.3, diag_every=20, stop_check=100,
+DEFAULTS = dict(log_every=200, nchains=64, k=1, h=0.1, meas_every=5, nsteps=15000, adapt_every=50, mm_tol=0.3, diag_every=20, stop_check=100,
                 stop="plateau", stop_opts=dict(d2_thr=0.15, anneal=True), laps_C=0.1, laps_alpha=1.9, eps_up=1.2, eps_cap=1000.0,
                 trust=True, reflect=True, width=128, depth=3, wfd=100.0, cg_iters=60, cold_steps=1000, warm_steps=200,
                 ckpt_every=600.0, interp_log=False, async_fit=False,

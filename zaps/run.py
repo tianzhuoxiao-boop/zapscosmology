@@ -44,7 +44,19 @@ def load_config(path, sets=()):
     cfg["yaml"] = rel(cfg["yaml"]); cfg["out_dir"] = rel(cfg.get("out_dir", "runs"))
     if isinstance(cfg["init"].get("x0"), str):
         cfg["init"]["x0"] = rel(cfg["init"]["x0"])
+    check_keys(cfg)
     return cfg
+
+
+def check_keys(cfg):
+    """2026-12-10: a stage option the stage does not know is an error at start-up, not silently ignored (the full-shape example
+    configs set `production: n: 240`, which never did anything: production chains are `handoff.n`, default = the worker pool)."""
+    from .explore import DEFAULTS as EXD
+    from .production import DEFAULTS as PRD
+    known = dict(explore=set(EXD), production=set(PRD), handoff={"n", "ensemble"})
+    bad = [f"{st}.{k}" for st, ks in known.items() for k in (cfg.get(st) or {}) if k not in ks]
+    if bad:
+        raise ValueError(f"config: unknown option(s) {', '.join(bad)} (see zaps/defaults.yaml; production chains are handoff.n)")
 
 
 def run(cfg, tag, seed, only=STAGES, say=None):

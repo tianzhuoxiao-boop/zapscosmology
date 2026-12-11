@@ -9,5 +9,3 @@ explore:
   nchains: auto               # = workers / 2 (47 for 95 workers): each step is one full wave
   # for strongly non-Gaussian nuisance directions (README, "Strongly non-Gaussian posteriors"):
   # stop_opts: {d2_thr: 0.15, anneal: false, d2_tau_c: 5, tilt_guard: true, width_tol: ens, axis_check: true, axis_win: equiv}
-production:
-  n: 190
