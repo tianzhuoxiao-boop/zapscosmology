@@ -178,6 +178,10 @@ scripts/launch_perlmutter_desilike.sh examples/fullshape_desi/run.yaml fs1
 
 - *Measured:* 31 minutes end to end on 4 nodes (120 workers), 22,295 exact evaluations: init 16 min, exploration 11 min,
   production 3 min. Means agree with the DESI emcee chain of the same posterior (run with emulators) to 0.08 sd.
+- *Start-up is now shorter.* In that run the workers built their posterior lazily, on their first task, so the first
+  parallel batch of the init came 12 min after launch. Workers now build and compile at start-up, in parallel with the
+  driver's nuisance fit (the default, `ZAPS_EAGER_WORKER=1`): on the 25-parameter power spectrum + BAO posterior the first
+  batch came 4.5 min after launch. Expect about 7 min less for this example; it has not been re-run.
 - *Exploration chains.* The validated run used 120 exploration chains on 120 workers, i.e. two waves per step. The run
   file now uses the default `nchains: auto` (60 chains, one wave per step; see "How to parallelise"), which has not been
   re-run on this example either.
