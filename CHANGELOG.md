@@ -3,6 +3,17 @@
 Changes to the public package, newest first. Each entry names the commit that made it; `git show <commit>` gives the
 full diff. Dates are when the change was pushed.
 
+## Unreleased (local branch `explore-fused`, not pushed)
+
+- `c092dc7` **Exploration: each measurement window runs as one compiled loop** (default settings; `explore.fused: false`
+  restores the step-at-a-time loop). Stepping was 15-24% of exploration wall time in the CAMB and full-shape logs.
+  Same algorithm: positions, momenta, forces and random keys equal the old loop bit for bit; the accumulated energy
+  error differs by at most 3e-14 nats, so whole runs agree until that last bit changes a decision. The step-ordered
+  bookkeeping (stop checks, metric adaptation, log) was checked bit for bit, including a stop inside a window and a resume
+  from a mid-window checkpoint. On login with a background fit: 3.6-4.0 against 5.1-9.2 ms per step. Three seeds on a
+  synthetic d=25 target: stop points (96-160 calls per chain) and final cloud widths indistinguishable from the old loop.
+  Not yet run on compute nodes.
+
 ## 2026-12-11
 
 - `816d3e6` **Full-shape example: exploration chains = the default.** `examples/fullshape_desi/run.yaml` set
