@@ -3,6 +3,15 @@
 Changes to the public package, newest first. Each entry names the commit that made it; `git show <commit>` gives the
 full diff. Dates are when the change was pushed.
 
+## 2026-12-11
+
+- `816d3e6` **Full-shape example: exploration chains = the default.** `examples/fullshape_desi/run.yaml` set
+  `explore.nchains: 120` on 120 workers, i.e. two waves per exploration step; it now uses `auto` (60 chains, one wave per
+  step), as the README recommends. Not yet re-run on this example.
+- `2c90402` **README: full-shape start-up.** The measured 31-minute run built its workers lazily (first init batch 12 min
+  after launch). Workers now build at start-up in parallel (default since `144f434`; 4.5 min on the 25-parameter run), so
+  expect about 7 min less. The measured breakdown is kept.
+
 ## 2026-12-10
 
 - **Production: each transition's surrogate trajectory runs as one compiled loop**, and the wall reflection exits once
