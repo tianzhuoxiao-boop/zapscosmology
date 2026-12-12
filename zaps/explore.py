@@ -18,7 +18,11 @@ DEFAULTS = dict(log_every=200, nchains=64, k=1, h=0.1, meas_every=5, nsteps=1500
                 stop="plateau", stop_opts=dict(d2_thr=0.15, anneal=True), laps_C=0.1, laps_alpha=1.9, eps_up=1.2, eps_cap=1000.0,
                 trust=True, reflect=True, width=128, depth=3, wfd=100.0, cg_iters=60, cold_steps=1000, warm_steps=200,
                 ckpt_every=600.0, interp_log=False, async_fit=False,
-                cont_window=200, cont_lr0=3e-3, cont_decay=0.5, cont_lr_min=1e-5, cont_windows=1, probe_every=0, truth_eval=False, fit_stop="fixed", fresh_steps=10000, fresh_passes=0, fresh_lbfgs=0, fresh_score=0, mlp_f32=False, fresh_lag=0.0, fresh_lag_min=0.0, da=False, meas_adapt="fixed", meas_split=0.3, meas_score="chees", da_stage1=False, fit_cont=dict(chunk=100, max_chunks=10, tol=0.02, cut=0.5, lr0=3e-3, lr_min=1e-5))
+                cont_window=200, cont_lr0=3e-3, cont_decay=0.5, cont_lr_min=1e-5, cont_windows=1, probe_every=0, truth_eval=False, fit_stop="fixed", fresh_steps=10000, fresh_passes=0, fresh_lbfgs=0, fresh_score=0, mlp_f32=False, fresh_lag=0.0, fresh_lag_min=0.0, da=False, fused=True, meas_adapt="fixed", meas_split=0.3, meas_score="chees", da_stage1=False, fit_cont=dict(chunk=100, max_chunks=10, tol=0.02, cut=0.5, lr0=3e-3, lr_min=1e-5))
+# fused (2026-12-11): with da_stage1 (eps, metric and momentum frozen inside a window) and no energy trust, a whole measurement
+#   window runs as one compiled loop (dynamics.make_explore_step.window); the per-step bookkeeping (eps_hist, hist, metric flag,
+#   stop ticks, log lines) is then replayed in the original order, so the result is the same.  Checkpoints are written at window
+#   ends only.  Other settings, and fused=False, use the step-at-a-time loop.
 # da (2026-12-04): delayed-acceptance (two-stage) correction at each paid measurement: the surrogate segment since the chain's last
 #   ACCEPTED measured state xa is a proposal; accept with min(1, exp[(true - sur)(x_new) - (true - sur)(xa)]) (current fit at both
 #   points; the true values are the paid FD legs' mean -> 0 extra calls).  Rejected chains return to xa with fresh momentum.  All
@@ -85,7 +89,7 @@ class Explorer:
         self.x = X0[:N]
         self.m, self.Lc = np.asarray(init["mean"], float), np.linalg.cholesky(np.asarray(init["cov"], float))
         self.sur = Surrogate(d, init["mean"], init["cov"], width=o["width"], depth=o["depth"], wfd=o["wfd"], cg_iters=o["cg_iters"], f32=o["mlp_f32"])
-        self.gy, self.step = make_explore_step(self.sur.f, d, target.lo, target.hi, reflect=o["reflect"])
+        self.gy, self.step, self.window = make_explore_step(self.sur.f, d, target.lo, target.hi, reflect=o["reflect"])
         self.fast = target.fast_idx; self.slow = target.slow_idx
         # paid data
         self.VX, self.VY, self.FX, self.FV, self.FG = [], [], [], [], []      # value rows, FD rows
@@ -409,7 +413,14 @@ class Explorer:
             self.last_meas, self.next_check = 0, o["stop_check"]
         t_ck = time.time(); t0 = time.time()
         mbud = o["nsteps"] // o["meas_every"]                                # adaptive windows: the step budget is a measurement budget
+        fused = o["fused"] and o["da_stage1"] and not o["trust"] and not getattr(self.stop, "anneal", False)
         while (self.it < o["nsteps"]) if o["meas_adapt"] == "fixed" else (len(self.X) <= mbud):
+            if fused:
+                if self._run_window(t0):
+                    break
+                if ckpt and time.time() - t_ck > o["ckpt_every"]:
+                    self.save(ckpt); t_ck = time.time()
+                continue
             self.it += 1; it = self.it
             Lmom = np.inf if it == 1 or o["da_stage1"] else o["laps_alpha"] * np.sqrt(np.trace(np.atleast_2d(np.cov(self.y.T))))
             eps_step = self.eps_seg if o["da_stage1"] else self.eps
@@ -445,27 +456,8 @@ class Explorer:
                         self.trust = max(self.eps * np.sqrt(bud / self.mis), 1e-6)
                     self.eps = min(self.eps, self.trust)
                 self._refresh()
-            if it % o["adapt_every"] == 0:
-                if o["da_stage1"]:
-                    self._mm_due = True                                    # applied at the next window boundary
-                else:
-                    self.adapt_metric()
-            if it % o["diag_every"] == 0:
-                due = self.calls >= self.next_check
-                if due:
-                    self.next_check += o["stop_check"]
-                act = self.stop.tick(due)
-                if act == "stop":
-                    self.status = "stopped"; self.say(f"STOP at step {it}, {self.calls:.0f} calls/chain"); break
-                if isinstance(act, tuple) and act[0] == "T":
-                    self.T_explore = act[1]; self.trust = np.inf; self.mm_start = len(self.hist); self._refresh()
-            if it % self.o.get("log_every", 200) == 0:
-                self.say(f"[explore] it={it} calls/chain={self.calls:.0f} eps={self.eps:.3g} preq={self.preq[-1] if self.preq else np.nan:.3f} "
-                         f"T={self.T_explore:.3f} t={time.time() - t0:.0f}s"
-                         + (f" travel={np.exp(self.logn):.3g} window={np.mean(self.n_i):.1f} a1 {np.mean(self.a1_log[-20:]):.2f} a2 {np.mean(self.a2_log[-20:]):.2f} (DA acc last 20 {np.mean(self.da_log[-20:]):.2f})" if self.o["meas_adapt"] != "fixed" and self.da_log else ""))
-                self.say(f"  FIT-TIME {self.fit_report()}")
-                if self.o["probe_every"] > 0:
-                    self.say(f"  DIAG {self.diag()}")
+            if self._after_step(it, t0):
+                break
             if ckpt and time.time() - t_ck > o["ckpt_every"]:
                 self.save(ckpt); t_ck = time.time()
         else:
@@ -486,6 +478,66 @@ class Explorer:
                  + (f", waited on async fits {self.t_wait:.0f}s" if self._pool is not None else "")
                  + (f", continuous: {self.n_win} windows, waited {self.t_wait:.0f}s" if self.cont else ""))
         return self.rows()
+
+    def _after_step(self, it, t0):
+        """per-step bookkeeping after the state moved (shared by both loops): metric flag, stop tick, log.  True = stop."""
+        o = self.o
+        if it % o["adapt_every"] == 0:
+            if o["da_stage1"]:
+                self._mm_due = True                                        # applied at the next window boundary
+            else:
+                self.adapt_metric()
+        if it % o["diag_every"] == 0:
+            due = self.calls >= self.next_check
+            if due:
+                self.next_check += o["stop_check"]
+            act = self.stop.tick(due)
+            if act == "stop":
+                self.status = "stopped"; self.say(f"STOP at step {it}, {self.calls:.0f} calls/chain"); return True
+            if isinstance(act, tuple) and act[0] == "T":
+                self.T_explore = act[1]; self.trust = np.inf; self.mm_start = len(self.hist); self._refresh()
+        if it % o.get("log_every", 200) == 0:
+            self.say(f"[explore] it={it} calls/chain={self.calls:.0f} eps={self.eps:.3g} preq={self.preq[-1] if self.preq else np.nan:.3f} "
+                     f"T={self.T_explore:.3f} t={time.time() - t0:.0f}s"
+                     + (f" travel={np.exp(self.logn):.3g} window={np.mean(self.n_i):.1f} a1 {np.mean(self.a1_log[-20:]):.2f} a2 {np.mean(self.a2_log[-20:]):.2f} (DA acc last 20 {np.mean(self.da_log[-20:]):.2f})" if self.o["meas_adapt"] != "fixed" and self.da_log else ""))
+            self.say(f"  FIT-TIME {self.fit_report()}")
+            if self.o["probe_every"] > 0:
+                self.say(f"  DIAG {self.diag()}")
+        return False
+
+    def _run_window(self, t0):
+        """the rest of the current measurement window in one compiled loop, then the per-step bookkeeping in step order.
+        Only for da_stage1 (Lmom = inf, eps_seg frozen) without trust: per-step laps_eps then only sets fields nothing reads.
+        True = the stop rule fired (state rewound to that step)."""
+        k0 = self.it - self.last_meas + 1; ns = self.seg_n; n = ns - k0 + 1
+        B = 8
+        while B < n:
+            B *= 2
+        args = (jnp.asarray(self.y), jnp.asarray(self.u), jnp.asarray(self.g), jnp.asarray(self.lp), jnp.asarray(self.dEs, float),
+                self.eps_seg, np.inf, self.frame(), self.sur_args(), self.T_explore)
+        win = lambda m: self.window(*args, self.key, jnp.asarray(self.n_i), k0, k0 + m - 1, B)
+        y, u, g, lp, dEs, key, Ys = win(n)
+        Ys = np.asarray(Ys); eps = self.eps
+        for j in range(n):
+            self.it += 1; it = self.it
+            self.eps_hist.append(eps)
+            x = self.m + Ys[j] @ self.Lc.T; self.hist.append(x.copy())
+            if j == n - 1:
+                self.y, self.u, self.g, self.lp, self.dEs, self.key = (np.asarray(y), np.asarray(u), np.asarray(g), np.asarray(lp),
+                                                                       np.asarray(dEs), key)
+                self.x = x
+                self.measure(self.x); self.last_meas = it
+                if self._mm_due:
+                    self.adapt_metric(); self._mm_due = False
+                self._new_window(); self._refresh()
+            if self._after_step(it, t0):
+                if j < n - 1:                                              # stopped inside the window: the state at that step
+                    y, u, g, lp, dEs, key, _ = win(j + 1)
+                    self.y, self.u, self.g, self.lp, self.dEs, self.key = (np.asarray(y), np.asarray(u), np.asarray(g), np.asarray(lp),
+                                                                           np.asarray(dEs), key)
+                    self.x = x
+                return True
+        return False
 
     def _new_window(self):
         o, N = self.o, self.N

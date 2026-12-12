@@ -49,7 +49,25 @@ def make_explore_step(value_fn, d, lo, hi, reflect=True):
         c = jnp.exp(-eps / Lmom)
         u = c * u + jnp.sqrt(1 - c ** 2) * jax.random.normal(key, u.shape) / np.sqrt(d)
         return y2, u / jnp.linalg.norm(u, axis=-1, keepdims=True), g2, lp2, dE
-    return jax.jit(gy), jax.jit(step)
+
+    def window(y, u, g, lp, dEs, eps, Lmom, pre, sur, T, key, n_i, k0, ns, B):
+        """2026-12-11: steps k0..ns of one measurement window in one compiled loop (was one Python-dispatched step at a time:
+        15-24% of the exploration wall on CAMB and full-shape runs).  Same per-step logic as Explorer.run: a key split per step,
+        chain i active while k <= n_i, a failed active step leaves the state and adds inf to its energy error.  B (static) >= the
+        number of steps.  Returns (y, u, g, lp, dEs, key, Ys), Ys = per-step positions in a (B, N, d) buffer.
+        Positions, momenta, forces and keys equal the step loop's bit for bit; the energy error can differ in the last bit
+        (XLA evaluates dE inside the loop body in a different order), ~1e-14 nats."""
+        def body(k, st):
+            y, u, g, lp, dEs, key, Ys = st
+            key, ks = jax.random.split(key)
+            y2, u2, g2, lp2, dE = step(y, u, g, lp, eps, Lmom, pre, sur, T, ks)
+            act = k <= n_i
+            fin = jnp.isfinite(dE) & jnp.all(jnp.isfinite(y2), 1) & jnp.isfinite(lp2); ok = fin & act
+            dEs = dEs + jnp.where(ok, dE, jnp.where(act, jnp.inf, 0.0))
+            y, u, g, lp = (jnp.where(ok[:, None], y2, y), jnp.where(ok[:, None], u2, u), jnp.where(ok[:, None], g2, g), jnp.where(ok, lp2, lp))
+            return y, u, g, lp, dEs, key, Ys.at[k - k0].set(y)
+        return jax.lax.fori_loop(k0, ns + 1, body, (y, u, g, lp, dEs, key, jnp.zeros((B,) + y.shape, y.dtype)))
+    return jax.jit(gy), jax.jit(step), jax.jit(window, static_argnums=(14,))
 
 
 def laps_eps(eps, dE, ok, y, g, d, C=0.1, eps_up=1.2, eps_cap=1000.0, trust=np.inf):
