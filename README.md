@@ -178,8 +178,11 @@ scripts/launch_perlmutter_desilike.sh examples/fullshape_desi/run.yaml fs1
 
 - *Measured:* 31 minutes end to end on 4 nodes (120 workers), 22,295 exact evaluations: init 16 min, exploration 11 min,
   production 3 min. Means agree with the DESI emcee chain of the same posterior (run with emulators) to 0.08 sd.
+- *Exploration chains.* The validated run used 120 exploration chains on 120 workers, i.e. two waves per step. The run
+  file now uses the default `nchains: auto` (60 chains, one wave per step; see "How to parallelise"), which has not been
+  re-run on this example either.
 - *Access:* DESI members only. It needs the `desi-clustering` pipeline and the DR2 full-shape data on the DESI disk at NERSC.
-- *Status:* one run, one seed. The run files are the ones of that run; the launcher is the script of that run with the
+- *Status:* one run, one seed. The run files are the ones of that run except for the number of exploration chains; the launcher is the script of that run with the
   local paths removed and has not been re-run in this form. Full-shape support is still being tested, and this is the
   only full-shape configuration we recommend for now.
 
