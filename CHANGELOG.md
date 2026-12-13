@@ -3,7 +3,7 @@
 Changes to the public package, newest first. Each entry names the commit that made it; `git show <commit>` gives the
 full diff. Dates are when the change was pushed.
 
-## Unreleased (local branch `explore-fused`, not pushed)
+## 2026-12-12
 
 - `c092dc7` **Exploration: each measurement window runs as one compiled loop** (default settings; `explore.fused: false`
   restores the step-at-a-time loop). Stepping was 15-24% of exploration wall time in the CAMB and full-shape logs.
