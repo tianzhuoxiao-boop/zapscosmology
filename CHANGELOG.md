@@ -3,16 +3,31 @@
 Changes to the public package, newest first. Each entry names the commit that made it; `git show <commit>` gives the
 full diff. Dates are when the change was pushed.
 
+## 2026-12-13
+
+- `9a6cd58` **Cache check by content.** `zaps.prepare` stores the yaml's sha256 in `<stem>.params.npz`, and a pooled run checks
+  it against the yaml instead of comparing file dates, so a git checkout or copy that only changes the yaml's date no
+  longer stops the run at launch. Caches written before this fall back to the date check (re-run `zaps.prepare` once).
+  Found when the w0wamnu example's run stopped at launch for that reason.
+- **Fused exploration window, measured on CAMB** (correction to the 2026-12-12 entry). On `examples/w0wamnu` (4 nodes),
+  a fused run and an `explore.fused: false` run in the same allocation both converged, and their posteriors agree with
+  each other and with the 2026-12-09 run to within 0.06 sd in every mean and 5% in every width. There is no measurable wall-time gain on
+  this example: in the old loop a whole window of about 300 steps took under 1 s (2-3 ms per step), against about 9 s per
+  measurement cycle that is almost all the CAMB wave. The 15-24% share quoted below came from a regression of logged
+  wall time on step counts, which over-attributed time to stepping. Exploration wall time differed between the two runs
+  (351 vs 288 s) only because they stopped at different points (72 vs 60 calls per chain). The fused window stays the
+  default (same results, fewer Python dispatches); expect a gain only where stepping is a real share of the cycle.
+
 ## 2026-12-12
 
 - `c092dc7` **Exploration: each measurement window runs as one compiled loop** (default settings; `explore.fused: false`
-  restores the step-at-a-time loop). Stepping was 15-24% of exploration wall time in the CAMB and full-shape logs.
+  restores the step-at-a-time loop). Stepping was estimated at 15-24% of exploration wall time from the CAMB and full-shape logs (an overestimate, see 2026-12-13).
   Same algorithm: positions, momenta, forces and random keys equal the old loop bit for bit; the accumulated energy
   error differs by at most 3e-14 nats, so whole runs agree until that last bit changes a decision. The step-ordered
   bookkeeping (stop checks, metric adaptation, log) was checked bit for bit, including a stop inside a window and a resume
   from a mid-window checkpoint. On login with a background fit: 3.6-4.0 against 5.1-9.2 ms per step. Three seeds on a
   synthetic d=25 target: stop points (96-160 calls per chain) and final cloud widths indistinguishable from the old loop.
-  Not yet run on compute nodes.
+  Run on compute nodes 2026-12-13, see above.
 
 ## 2026-12-11
 
