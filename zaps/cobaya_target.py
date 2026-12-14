@@ -433,14 +433,30 @@ def cache_files(yaml):
     return stem + ".params.npz", stem + ".slow_idx.txt"
 
 
-def _fresh(cache, yaml):
-    return os.path.exists(cache) and os.path.getmtime(cache) >= os.path.getmtime(yaml)
+def _yaml_sha(path):
+    import hashlib
+    return hashlib.sha256(open(path, "rb").read()).hexdigest()
+
+
+def caches_fresh(cache, sfile, yaml):
+    """True if the caches written by zaps.prepare belong to this yaml.  2026-12-13: by content (the yaml's sha256, stored in
+    the .npz by prepare) when present, so a git checkout or copy that only touches the yaml's date no longer fails a pooled
+    run at launch; caches written before the hash was stored fall back to the old date check."""
+    if not (os.path.exists(cache) and os.path.exists(sfile)):
+        return False
+    try:
+        z = np.load(cache, allow_pickle=False)
+        if "yaml_sha256" in z.files:
+            return str(z["yaml_sha256"]) == _yaml_sha(yaml) and os.path.getmtime(sfile) >= os.path.getmtime(cache)
+    except Exception:
+        return False
+    return min(os.path.getmtime(cache), os.path.getmtime(sfile)) >= os.path.getmtime(yaml)
 
 
 def write_caches(R, yaml):
     cache, sfile = cache_files(yaml)
     np.savez(cache, lo=R.lo, hi=R.hi, proposal=R.proposal, ref_loc=R.ref_loc, ref_scale=R.ref_scale, pnames=np.array(R.pnames),
-             prior_sd=_gauss_prior_sd(R))
+             prior_sd=_gauss_prior_sd(R), yaml_sha256=np.array(_yaml_sha(yaml)))
     open(sfile, "w").write(",".join(map(str, R.slow_idx())) + "\n")
     return cache, sfile
 
@@ -481,8 +497,8 @@ def build(yaml, verbose=True):
             eager_worker_init(); pool.wait(); hard_exit(0)
         import atexit
         atexit.register(pool.close); _POOLS.append(pool)
-        if not (_fresh(cache, yaml) and _fresh(sfile, yaml)):
-            raise RuntimeError(f"{cache} / {sfile} missing or older than the yaml: run `python -m zaps.prepare {yaml}` once "
+        if not caches_fresh(cache, sfile, yaml):
+            raise RuntimeError(f"{cache} / {sfile} missing or not built from this yaml: run `python -m zaps.prepare {yaml}` once "
                                f"(serial, outside srun) before a pooled run")
         T = _CobayaBox(cache, name); T.pool = pool
         def lp_nuisgrad(X, idx, h):                      # per row: log p + fast partials at the cached theory (one worker per row)

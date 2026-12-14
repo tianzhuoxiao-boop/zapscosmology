@@ -15,7 +15,7 @@ Boltzmann call is made and the partials with respect to the slow parameters are 
 import importlib.util, os, sys, time
 os.environ.setdefault("JAX_PLATFORMS", "cpu")
 import numpy as np
-from .cobaya_target import YAML_ENV, _POOLS, _CobayaBox, cache_files, _fresh, hard_exit
+from .cobaya_target import YAML_ENV, _POOLS, _CobayaBox, cache_files, caches_fresh, _yaml_sha, hard_exit
 
 GLOBAL_T = None
 COSMO_NAMES = ("h", "H0", "theta_MC_100", "theta_star", "omega_b", "omega_cdm", "Omega_m", "Omega_cdm", "Omega_b", "logA", "A_s", "ln10^{10}A_s",
@@ -212,7 +212,7 @@ def eval_nuisfit(task):
 
 def write_caches(R, spec_file):
     cache, sfile = cache_files(spec_file)
-    np.savez(cache, lo=R.lo, hi=R.hi, proposal=R.proposal, ref_loc=R.ref_loc, ref_scale=R.ref_scale, pnames=np.array(R.pnames), prior_sd=R.prior_sd)
+    np.savez(cache, lo=R.lo, hi=R.hi, proposal=R.proposal, ref_loc=R.ref_loc, ref_scale=R.ref_scale, pnames=np.array(R.pnames), prior_sd=R.prior_sd, yaml_sha256=np.array(_yaml_sha(spec_file)))
     open(sfile, "w").write(",".join(map(str, R.slow_idx())) + "\n")
     return cache, sfile
 
@@ -232,8 +232,8 @@ def build(spec_file, verbose=True):
             pool.wait(); hard_exit(0)
         import atexit
         atexit.register(pool.close); _POOLS.append(pool)
-        if not (_fresh(cache, spec_file) and _fresh(sfile, spec_file)):
-            raise RuntimeError(f"{cache} / {sfile} missing or older than the target file: run `python -m zaps.prepare {spec_file}` once "
+        if not caches_fresh(cache, sfile, spec_file):
+            raise RuntimeError(f"{cache} / {sfile} missing or not built from this target file: run `python -m zaps.prepare {spec_file}` once "
                                f"(serial, outside srun) before a pooled run")
         T = _CobayaBox(cache, name); T.pool = pool
         mapper = pool.map
